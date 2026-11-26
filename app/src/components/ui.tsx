@@ -121,7 +121,7 @@ export function Body({ children, bold }: { children: ReactNode; bold?: boolean }
 export function Field({ label, ...props }: TextInputProps & { label: string }) {
   return (
     <View style={{ gap: 6 }}>
-      <Text style={styles.label}>{label}</Text>
+      {!!label && <Text style={styles.label}>{label}</Text>}
       <TextInput placeholderTextColor={colors.muted} style={styles.input} {...props} />
     </View>
   );

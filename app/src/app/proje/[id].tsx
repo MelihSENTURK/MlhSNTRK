@@ -1,9 +1,10 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Badge, Body, Button, Card, Chip, Empty, ErrorText, Loading, Muted, Screen, Section, colors } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
+import { confirm, notify } from '@/lib/confirm';
 import { formatDateTime, formatMinutes, minutesSince } from '@/lib/format';
 import { STEP_SELECT } from '@/lib/queries';
 import { errorText, supabase } from '@/lib/supabase';
@@ -48,35 +49,29 @@ export default function ProjeDetay() {
       setBusy(step.id);
       const { error: e } = await supabase.rpc('set_step_status', { p_step: step.id, p_status: status });
       setBusy(null);
-      if (e) Alert.alert('Hata', errorText(e));
+      if (e) notify('Hata', errorText(e));
       else reload();
     };
     if (status === 'bitti') {
       const workers = data?.logs.filter((l) => l.project_step_id === step.id).length ?? 0;
-      Alert.alert(
+      const ok = await confirm(
         'Adımı bitir',
         workers
           ? `${step.name} bitirilecek. Bu adımda çalışan ${workers} kişinin işi de kapatılacak.`
           : `${step.name} bitirilsin mi?`,
-        [{ text: 'Vazgeç', style: 'cancel' }, { text: 'Bitir', onPress: go }],
+        'Bitir',
       );
+      if (ok) go();
     } else {
       go();
     }
   }
 
   async function completeProject() {
-    Alert.alert('Projeyi tamamla', `${data?.project.code} tamamlandı olarak işaretlensin mi?`, [
-      { text: 'Vazgeç', style: 'cancel' },
-      {
-        text: 'Tamamla',
-        onPress: async () => {
-          const { error: e } = await supabase.from('projects').update({ status: 'tamamlandi' }).eq('id', projectId);
-          if (e) Alert.alert('Hata', errorText(e));
-          else reload();
-        },
-      },
-    ]);
+    if (!(await confirm('Projeyi tamamla', `${data?.project.code} tamamlandı olarak işaretlensin mi?`, 'Tamamla'))) return;
+    const { error: e } = await supabase.from('projects').update({ status: 'tamamlandi' }).eq('id', projectId);
+    if (e) notify('Hata', errorText(e));
+    else reload();
   }
 
   if (loading && !data) return <Loading />;

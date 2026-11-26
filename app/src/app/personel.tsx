@@ -39,37 +39,32 @@ export default function PersonelHome() {
       <ErrorText>{error}</ErrorText>
       <CurrentWork log={data?.open ?? null} onChanged={reload} />
 
-      <Section>Aktif işler</Section>
-      {hasOpen && <Muted>Yeni bir işe başlamak için önce devam eden işinizi bitirin.</Muted>}
-      {groups.length === 0 && <Empty>Şu an aktif bir iş adımı yok.</Empty>}
-      {groups.map((g) => (
-        <Card key={g.key} style={{ gap: 10 }}>
-          <View>
-            <Body bold>{g.title}</Body>
-            {!!g.subtitle && <Muted>{g.subtitle}</Muted>}
-          </View>
-          {g.steps.map((s) => {
-            const mine = data?.open?.project_step_id === s.id;
-            return (
-              <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <View style={{ flex: 1 }}>
-                  <Body>{s.name}</Body>
-                  <Muted>
-                    {s.coat_name} · Plan {formatMinutes(s.planned_minutes)}
-                  </Muted>
-                </View>
-                <Button
-                  title={mine ? 'Çalışıyorsunuz' : 'Başla'}
-                  kind={mine ? 'success' : 'primary'}
-                  disabled={hasOpen}
-                  loading={starting === s.id}
-                  onPress={() => start(s.id)}
-                />
+      {/* Devam eden iş bitene kadar diğer işler gösterilmez */}
+      {!hasOpen && (
+        <>
+          <Section>Aktif işler</Section>
+          {groups.length === 0 && <Empty>Şu an aktif bir iş adımı yok.</Empty>}
+          {groups.map((g) => (
+            <Card key={g.key} style={{ gap: 10 }}>
+              <View>
+                <Body bold>{g.title}</Body>
+                {!!g.subtitle && <Muted>{g.subtitle}</Muted>}
               </View>
-            );
-          })}
-        </Card>
-      ))}
+              {g.steps.map((s) => (
+                <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <View style={{ flex: 1 }}>
+                    <Body>{s.name}</Body>
+                    <Muted>
+                      {s.coat_name} · Plan {formatMinutes(s.planned_minutes)}
+                    </Muted>
+                  </View>
+                  <Button title="Başla" loading={starting === s.id} onPress={() => start(s.id)} />
+                </View>
+              ))}
+            </Card>
+          ))}
+        </>
+      )}
 
       <RequestMenu />
     </Screen>

@@ -292,6 +292,26 @@ function rpcRun(name: string, a: Row): any {
       }
       return tpl.length;
     }
+    case 'my_materials': {
+      if (!who) return [];
+      const ok = (m: Row) =>
+        who.role === 1 ||
+        db.material_visibility.some(
+          (v) =>
+            v.material_id === m.id &&
+            (v.role == null || v.role === who.role) &&
+            (v.department == null || v.department === who.department) &&
+            (v.title == null || v.title === who.title),
+        );
+      return db.materials
+        .filter((m) => m.is_active && ok(m))
+        .map((m) => {
+          const c = db.material_categories.find((x) => x.id === m.category_id);
+          return { id: m.id, name: m.name, unit: m.unit, category_id: c?.id ?? null, category: c?.name ?? 'Diğer', _s: [c?.sort_order ?? 99, m.sort_order] };
+        })
+        .sort((a, b) => a._s[0] - b._s[0] || a._s[1] - b._s[1])
+        .map(({ _s, ...r }) => r);
+    }
     default:
       throw new Error(`Demo: ${name} fonksiyonu yok`);
   }

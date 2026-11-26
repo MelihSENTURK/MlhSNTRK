@@ -14,8 +14,8 @@ export function seed(): Record<string, Row[]> {
   const personnel: Row[] = [
     { id: 1, email: 'yonetici@demo.com', full_name: 'Melih Şentürk', department: 'Yönetim', title: null, role: 1, supervisor_id: null, shift: null, is_active: true },
     { id: 2, email: 'postabasi@demo.com', full_name: 'Ahmet Yılmaz', department: 'Boya', title: 'Postabaşı', role: 2, supervisor_id: null, shift: 1, is_active: true },
-    { id: 3, email: 'personel@demo.com', full_name: 'Mehmet Kaya', department: 'Boya', title: null, role: 3, supervisor_id: 2, shift: 1, is_active: true },
-    { id: 4, email: 'ali@demo.com', full_name: 'Ali Demir', department: 'Boya', title: null, role: 3, supervisor_id: 2, shift: 1, is_active: true },
+    { id: 3, email: 'personel@demo.com', full_name: 'Mehmet Kaya', department: 'Boya', title: 'Boyacı', role: 3, supervisor_id: 2, shift: 1, is_active: true },
+    { id: 4, email: 'ali@demo.com', full_name: 'Ali Demir', department: 'Boya', title: 'Rötuş', role: 3, supervisor_id: 2, shift: 1, is_active: true },
     { id: 5, email: 'hasan@demo.com', full_name: 'Hasan Çelik', department: 'Kalite', title: null, role: 3, supervisor_id: 2, shift: 2, is_active: true },
     { id: 6, email: 'veli@demo.com', full_name: 'Veli Aydın', department: 'Mekanik', title: null, role: 3, supervisor_id: 2, shift: 2, is_active: false },
   ];
@@ -108,17 +108,44 @@ export function seed(): Record<string, Row[]> {
     { id: 2, personnel_id: 4, project_step_id: active[1].id, started_at: ago(40), finished_at: null },
     { id: 3, personnel_id: 3, project_step_id: project_steps[0].id, started_at: ago(900), finished_at: ago(700) },
   ];
-  const materials: Row[] = [
-    { id: 1, name: 'Astar boya', unit: 'kg' },
-    { id: 2, name: 'Sonkat boya RAL 7033', unit: 'kg' },
-    { id: 3, name: 'Tiner', unit: 'lt' },
-    { id: 4, name: 'Kumlama grit', unit: 'kg' },
-    { id: 5, name: 'Maskeleme bandı', unit: 'adet' },
+  const material_categories: Row[] = ['Zımpara', 'Kişisel koruyucu', 'Maskeleme', 'Ekipman', 'Boya ve sarf'].map(
+    (name, i) => ({ id: i + 1, name, sort_order: i + 1 }),
+  );
+  // [kategori, ad, birim, kimler görür: '*' herkes, diğerleri görev (title)]
+  const catalog: [number, string, string, string[]][] = [
+    [1, 'Zımpara P80', 'adet', ['*']],
+    [1, 'Zımpara P120', 'adet', ['*']],
+    [1, 'Zımpara P240', 'adet', ['*']],
+    [2, 'Eldiven', 'çift', ['*']],
+    [2, 'Koruyucu gözlük', 'adet', ['*']],
+    [2, 'Tulum', 'adet', ['Boyacı']],
+    [2, 'Maske filtresi', 'adet', ['Boyacı']],
+    [3, 'Maskeleme bandı', 'rulo', ['*']],
+    [3, 'Maskeleme kağıdı', 'rulo', ['Boyacı', 'Rötuş']],
+    [4, 'El feneri', 'adet', ['*']],
+    [4, 'Zımpara makinesi', 'adet', ['Rötuş']],
+    [4, 'Pistole tabanca', 'adet', ['Rötuş']],
+    [4, 'Tetik filtre', 'adet', ['Boyacı']],
+    [5, 'Tiner', 'lt', ['Boyacı', 'Rötuş']],
   ];
+  const materials: Row[] = catalog.map(([category_id, name, unit], i) => ({
+    id: i + 1,
+    name,
+    unit,
+    category_id,
+    sort_order: i,
+    is_active: true,
+  }));
+  const material_visibility: Row[] = [];
+  catalog.forEach(([, , , who], i) => {
+    for (const w of who)
+      material_visibility.push({ id: material_visibility.length + 1, material_id: i + 1, role: null, department: null, title: w === '*' ? null : w });
+    material_visibility.push({ id: material_visibility.length + 1, material_id: i + 1, role: 2, department: null, title: null });
+  });
   const material_requests: Row[] = [
-    { id: 1, requester_id: 3, project_id: 1, material_text: 'Tiner', quantity: 20, unit: 'lt', note: 'Arakat için', status: 'postabasi_bekliyor', reject_reason: null, created_at: ago(50) },
-    { id: 2, requester_id: 4, project_id: 2, material_text: 'Astar boya', quantity: 60, unit: 'kg', note: null, status: 'yonetici_bekliyor', reject_reason: null, created_at: ago(300) },
-    { id: 3, requester_id: 3, project_id: 1, material_text: 'Maskeleme bandı', quantity: 10, unit: 'adet', note: null, status: 'onaylandi', reject_reason: null, created_at: ago(2000) },
+    { id: 1, requester_id: 3, project_id: 1, material_id: 14, material_text: 'Tiner', quantity: 20, unit: 'lt', note: 'Arakat için', status: 'postabasi_bekliyor', reject_reason: null, created_at: ago(50) },
+    { id: 2, requester_id: 4, project_id: 2, material_id: 13, material_text: 'Tetik filtre', quantity: 5, unit: 'adet', note: null, status: 'yonetici_bekliyor', reject_reason: null, created_at: ago(300) },
+    { id: 3, requester_id: 3, project_id: 1, material_id: 8, material_text: 'Maskeleme bandı', quantity: 10, unit: 'rulo', note: null, status: 'onaylandi', reject_reason: null, created_at: ago(2000) },
   ];
   const leave_requests: Row[] = [
     { id: 1, requester_id: 3, leave_type: 'Yıllık izin', start_at: day(7), end_at: day(9, 17), note: 'Aile ziyareti', status: 'postabasi_bekliyor', reject_reason: null, created_at: ago(120) },
@@ -134,7 +161,9 @@ export function seed(): Record<string, Row[]> {
     projects,
     project_steps,
     work_logs,
+    material_categories,
     materials,
+    material_visibility,
     material_requests,
     leave_requests,
   };

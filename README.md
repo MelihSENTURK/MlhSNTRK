@@ -20,6 +20,14 @@ Boyahane saha ekipleri için mobil uygulama (Android / iOS).
 - Proje adımları, yöneticinin seçtiği ürün ve adım gruplarından üretilir. Grup 1 her projeye otomatik eklenir.
 - Talepler: Personel → Postabaşı onayı → Yönetici onayı.
 
+## Malzeme kataloğu ve kim neyi görür
+
+- `material_categories`: kategoriler (Zımpara, Kişisel koruyucu, Maskeleme, Ekipman ...)
+- `materials`: ürün, birim (`unit`), kategori, sıra, aktif/pasif
+- `material_visibility`: her satır bir ürünü bir gruba açar. Dolu sütunların hepsi kişiye uymalı, boş sütun "fark etmez":
+  `role` (1/2/3), `department`, `title` (personel kartındaki "Görev / ekip", ör. Boyacı, Rötuş). Tüm sütunlar boşsa ürün herkese açıktır.
+  Hiç satırı olmayan ürünü yalnızca yönetici görür.
+
 ## Klasörler
 
 - `supabase/migrations/` veritabanı şeması (sırayla Supabase SQL Editor'de çalıştırılır)
@@ -59,6 +67,5 @@ GitHub'da her push'ta "Web önizleme" iş akışı aynı dosyayı ve ekran gör�
 | Proje adımları | 1, 2 | Ürün bazında adımlar, Başlat / Bitir |
 | Yeni proje | 1 | Ürün ve adım grubu seçimi, adım önizlemesi |
 | Personel | 1 | Ekle, düzenle, mail, yetki, postabaşı, vardiya |
-| Malzeme / İzin talebi | Herkes | Talep oluşturma |
-| Taleplerim | Herkes | Kendi taleplerinin durumu |
+| Malzeme / İzin talebi | Herkes | Talep oluşturma. Malzemede önce kategori, sonra ürün seçilir, birim üründen gelir. Sonuçlanmamış talepler ana ekranda ilgili butonun altında listelenir. |
 | Onaylar | 1, 2 | Onayla / reddet |

@@ -61,7 +61,7 @@ export default function IzinTalebi() {
     });
     setBusy(false);
     if (error) setErr(errorText(error));
-    else router.replace('/taleplerim');
+    else router.back();
   }
 
   return (

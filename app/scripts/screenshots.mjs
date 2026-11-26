@@ -65,13 +65,17 @@ await shot('giris-yonetici-sifre');
 
 // Personel
 await loginAs('Personel');
-await shot('personel-islerim');
-await go('/malzeme-talebi');
-await shot('personel-malzeme-talebi');
+await shot('personel-islerim-devam-eden-is');
+await click('İşi bitir');
+await shot('personel-islerim-is-bitince');
+await click('Malzeme talebi oluştur');
+await shot('personel-malzeme-kategori');
+await click('Ekipman');
+await click('Tetik filtre');
+await page.getByPlaceholder('0').fill('5');
+await shot('personel-malzeme-urun-secili');
 await go('/izin-talebi');
 await shot('personel-izin-talebi');
-await go('/taleplerim');
-await shot('personel-taleplerim');
 
 // Postabaşı
 await loginAs('Postabaşı');
@@ -95,6 +99,9 @@ await page.getByText('5 · Arakat', { exact: true }).click();
 await shot('yonetici-yeni-proje');
 await go('/personeller');
 await shot('yonetici-personel-listesi');
+await go('/malzeme-talebi');
+await click('Kişisel koruyucu');
+await shot('yonetici-malzeme-talebi');
 await go('/personel-duzenle?id=3');
 await shot('yonetici-personel-duzenle');
 await go('/personel-duzenle');

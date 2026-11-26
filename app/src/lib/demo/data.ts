@@ -150,7 +150,7 @@ export function seed(): Record<string, Row[]> {
   const material_requests: Row[] = [
     { id: 1, requester_id: 3, project_id: 1, material_id: 14, material_text: 'Tiner', quantity: 20, unit: 'lt', note: 'Arakat için', status: 'postabasi_bekliyor', reject_reason: null, created_at: ago(50) },
     { id: 2, requester_id: 4, project_id: 2, material_id: 13, material_text: 'Tetik filtre', quantity: 5, unit: 'adet', note: null, status: 'yonetici_bekliyor', foreman_id: 2, reject_reason: null, created_at: ago(300) },
-    { id: 3, requester_id: 3, project_id: 1, material_id: 8, material_text: 'Maskeleme bandı', quantity: 10, unit: 'rulo', note: null, status: 'onaylandi', reject_reason: null, created_at: ago(2000) },
+    { id: 3, requester_id: 3, project_id: 1, material_id: 8, material_text: 'Maskeleme bandı', quantity: 10, unit: 'rulo', note: null, status: 'onaylandi', admin_at: ago(600), reject_reason: null, created_at: ago(2000) },
   ];
   material_requests.push(
     { id: 4, requester_id: 2, project_id: null, material_id: 10, material_text: 'El feneri', quantity: 2, unit: 'adet', note: null, status: 'yonetici_bekliyor', foreman_id: 2, reject_reason: null, created_at: ago(90) },
@@ -160,9 +160,9 @@ export function seed(): Record<string, Row[]> {
     { id: 1, requester_id: 3, leave_type: 'Yıllık izin', start_at: day(7), end_at: day(9, 17), note: 'Aile ziyareti', status: 'postabasi_bekliyor', reject_reason: null, created_at: ago(120) },
     { id: 2, requester_id: 5, leave_type: 'Saatlik izin', start_at: day(1, 14), end_at: day(1, 16), note: 'Hastane randevusu', status: 'yonetici_bekliyor', foreman_id: 2, reject_reason: null, created_at: ago(600) },
     { id: 4, requester_id: 4, leave_type: 'Yıllık izin', start_at: day(3), end_at: day(6, 17), note: 'Memleket', status: 'yonetici_bekliyor', foreman_id: 2, reject_reason: null, created_at: ago(200) },
-    { id: 5, requester_id: 3, leave_type: 'Yıllık izin', start_at: day(-80), end_at: day(-76, 17), note: null, status: 'onaylandi', reject_reason: null, created_at: ago(130000) },
-    { id: 6, requester_id: 4, leave_type: 'Yıllık izin', start_at: day(-120), end_at: day(-109, 17), note: 'Yaz tatili', status: 'onaylandi', reject_reason: null, created_at: ago(180000) },
-    { id: 3, requester_id: 3, leave_type: 'Mazeret izni', start_at: day(-15), end_at: day(-15, 17), note: null, status: 'reddedildi', reject_reason: 'Proje teslim haftası', created_at: ago(30000) },
+    { id: 5, requester_id: 3, leave_type: 'Yıllık izin', start_at: day(-80), end_at: day(-76, 17), note: null, status: 'onaylandi', seen_at: ago(120000), reject_reason: null, created_at: ago(130000) },
+    { id: 6, requester_id: 4, leave_type: 'Yıllık izin', start_at: day(-120), end_at: day(-109, 17), note: 'Yaz tatili', status: 'onaylandi', seen_at: ago(170000), reject_reason: null, created_at: ago(180000) },
+    { id: 3, requester_id: 3, leave_type: 'Mazeret izni', start_at: day(-15), end_at: day(-15, 17), note: null, status: 'reddedildi', seen_at: ago(29000), reject_reason: 'Proje teslim haftası', created_at: ago(30000) },
   ];
   return {
     personnel,

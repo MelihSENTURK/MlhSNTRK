@@ -336,6 +336,23 @@ function rpcRun(name: string, a: Row): any {
         .sort((a, b) => a._s[0] - b._s[0] || a._s[1] - b._s[1])
         .map(({ _s, ...r }) => r);
     }
+    case 'cancel_request': {
+      const r = db[a.p_kind === 'malzeme' ? 'material_requests' : 'leave_requests'].find((x) => x.id === a.p_id);
+      const ok =
+        r && who && r.requester_id === who.id &&
+        (r.status === 'postabasi_bekliyor' || (r.status === 'yonetici_bekliyor' && r.foreman_id === r.requester_id));
+      if (!ok) throw new Error('Bu talep artık iptal edilemez');
+      Object.assign(r, { status: 'iptal', seen_at: nowIso() });
+      return null;
+    }
+    case 'dismiss_request': {
+      const r = db[a.p_kind === 'malzeme' ? 'material_requests' : 'leave_requests'].find((x) => x.id === a.p_id);
+      if (!r || !who || !['onaylandi', 'reddedildi'].includes(r.status)) throw new Error('Talep bulunamadı');
+      if (r.requester_id === who.id) r.seen_at = nowIso();
+      else if (r.foreman_id === who.id) r.foreman_seen_at = nowIso();
+      else throw new Error('Talep bulunamadı');
+      return null;
+    }
     case 'leave_balances': {
       if (!who || who.role > 2) throw new Error('Yetkiniz yok');
       const year = new Date().getFullYear();

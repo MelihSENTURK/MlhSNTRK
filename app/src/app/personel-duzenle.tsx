@@ -168,6 +168,7 @@ const STATUS_COLOR: Record<string, string> = {
   yonetici_bekliyor: colors.amber,
   onaylandi: colors.green,
   reddedildi: colors.red,
+  iptal: colors.muted,
 };
 
 function LeaveTab({

@@ -1,6 +1,7 @@
 // Demo modu: Supabase istemcisinin uygulamada kullanılan kısmını bellekteki örnek veriyle taklit eder.
 // Yalnızca EXPO_PUBLIC_DEMO=1 ile derlenen tarayıcı önizlemesinde kullanılır.
 import { seed } from './data';
+import { leaveDays } from '../leave';
 
 type Row = Record<string, any>;
 type Result = { data: any; error: { message: string } | null; count?: number | null };
@@ -140,6 +141,14 @@ class Query implements PromiseLike<Result> {
   }
   is(c: string, v: any) {
     this.filters.push((r) => (r[c] ?? null) === v);
+    return this;
+  }
+  gte(c: string, v: any) {
+    this.filters.push((r) => r[c] != null && r[c] >= v);
+    return this;
+  }
+  lt(c: string, v: any) {
+    this.filters.push((r) => r[c] != null && r[c] < v);
     return this;
   }
   in(c: string, vs: any[]) {
@@ -326,6 +335,24 @@ function rpcRun(name: string, a: Row): any {
         })
         .sort((a, b) => a._s[0] - b._s[0] || a._s[1] - b._s[1])
         .map(({ _s, ...r }) => r);
+    }
+    case 'leave_balances': {
+      if (!who || who.role > 2) throw new Error('Yetkiniz yok');
+      const year = new Date().getFullYear();
+      return db.personnel
+        .filter((p) => a.p_ids.includes(p.id))
+        .map((p) => {
+          const mine = db.leave_requests.filter(
+            (l) => l.requester_id === p.id && l.leave_type === 'Yıllık izin' && new Date(l.start_at).getFullYear() === year,
+          );
+          const sum = (st: string[]) => mine.filter((l) => st.includes(l.status)).reduce((t, l) => t + leaveDays(l.start_at, l.end_at), 0);
+          return {
+            personnel_id: p.id,
+            entitled: p.annual_leave_days ?? 14,
+            used: sum(['onaylandi']),
+            pending: sum(['postabasi_bekliyor', 'yonetici_bekliyor']),
+          };
+        });
     }
     default:
       throw new Error(`Demo: ${name} fonksiyonu yok`);

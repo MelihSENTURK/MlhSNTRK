@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Badge, Body, Button, Card, ErrorText, Field, Loading, Muted, Screen, colors } from '@/components/ui';
+import { fmtDays, loadBalances, remaining } from '@/lib/leave';
 import { supabase } from '@/lib/supabase';
 import { ROLE_NAMES, type Personnel } from '@/lib/types';
 import { must, useLoad } from '@/lib/use-load';
@@ -10,9 +11,13 @@ import { must, useLoad } from '@/lib/use-load';
 /** Rol 1: personel listesi. */
 export default function Personeller() {
   const [q, setQ] = useState('');
-  const { data, loading, error, reload } = useLoad(() =>
-    must<Personnel[]>(supabase.from('personnel').select('*').order('is_active', { ascending: false }).order('full_name')),
-  );
+  const { data: loaded, loading, error, reload } = useLoad(async () => {
+    const people = await must<Personnel[]>(
+      supabase.from('personnel').select('*').order('is_active', { ascending: false }).order('full_name'),
+    );
+    return { people, balances: await loadBalances(people.filter((p) => p.is_active).map((p) => p.id)) };
+  });
+  const data = loaded?.people;
   if (loading && !data) return <Loading />;
 
   const term = q.trim().toLocaleLowerCase('tr');
@@ -41,12 +46,23 @@ export default function Personeller() {
               <Badge label={ROLE_NAMES[p.role]} color={p.role === 1 ? colors.red : p.role === 2 ? colors.blue : colors.muted} />
             </View>
             <Muted>
-              {p.department ?? 'Departman yok'} · {p.email ?? 'mail yok'}
+              {p.department ?? 'Departman yok'} · {p.shift ? `${p.shift}. vardiya` : 'Gündüz'} · {p.email ?? 'mail yok'}
               {p.is_active ? '' : ' · pasif'}
             </Muted>
+            {loaded?.balances.get(p.id) && <LeaveLine b={loaded.balances.get(p.id)!} />}
           </Card>
         </Pressable>
       ))}
     </Screen>
+  );
+}
+
+function LeaveLine({ b }: { b: Parameters<typeof remaining>[0] }) {
+  const left = remaining(b);
+  return (
+    <Muted>
+      Yıllık izin: kalan {fmtDays(left)} / {fmtDays(b.entitled)}
+      {b.pending ? ` · ${fmtDays(b.pending)} onay bekliyor` : ''}
+    </Muted>
   );
 }

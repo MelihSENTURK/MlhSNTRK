@@ -16,6 +16,7 @@ export type Personnel = {
   supervisor_id: number | null;
   shift: number | null;
   is_active: boolean;
+  annual_leave_days?: number;
 };
 
 export type Project = {

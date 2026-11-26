@@ -61,6 +61,7 @@ export default function YeniProje() {
         (t) => t.product_id === pid && (defaults.includes(t.group_id) || groups.includes(t.group_id)),
       );
       return {
+        id: pid,
         product: data.p.find((p) => p.id === pid)?.name ?? '',
         steps,
         minutes: steps.reduce((a, s) => a + s.planned_minutes, 0),
@@ -187,6 +188,13 @@ export default function YeniProje() {
             {p.product}: {p.steps.length} adım · {formatMinutes(p.minutes)}
           </Body>
           <Muted>{p.steps.map((s) => s.name).join(' → ')}</Muted>
+          {!data.t.some((t) => t.product_id === p.id) && (
+            <Button
+              title={`${p.product} için adım şablonu ekle`}
+              kind="ghost"
+              onPress={() => router.push({ pathname: '/sablonlar', params: { urun: String(p.id) } })}
+            />
+          )}
         </Card>
       ))}
 

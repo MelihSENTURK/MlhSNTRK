@@ -63,6 +63,7 @@ export function seed(): Record<string, Row[]> {
         product_id: p.id,
         group_id,
         coat_name,
+        coat_no: i + 1,
         seq: (i + 1) * 10,
         name,
         planned_minutes: p.id === 3 ? Math.round(planned_minutes / 2) : planned_minutes,

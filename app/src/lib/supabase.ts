@@ -3,8 +3,8 @@ import { createClient } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL ?? 'https://jnfdtvsgqnefaipjjuya.supabase.co';
-// Anahtar yoksa uygulama yine açılır; girişte bağlantı hatası gösterir.
-const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'anahtar-eksik';
+// Herkese açık (publishable) anahtar: uygulamaya gömülmesi güvenlidir, veriyi RLS kuralları korur.
+const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_U37jIji7zbmZRbw3NkOPSw_aqE_kdwc';
 
 export const supabase = createClient(url, anonKey, {
   auth: {

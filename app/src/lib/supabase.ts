@@ -6,14 +6,23 @@ const url = process.env.EXPO_PUBLIC_SUPABASE_URL ?? 'https://jnfdtvsgqnefaipjjuy
 // Herkese açık (publishable) anahtar: uygulamaya gömülmesi güvenlidir, veriyi RLS kuralları korur.
 const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_U37jIji7zbmZRbw3NkOPSw_aqE_kdwc';
 
-export const supabase = createClient(url, anonKey, {
-  auth: {
-    storage: Platform.OS === 'web' && typeof window === 'undefined' ? undefined : AsyncStorage,
-    autoRefreshToken: true,
-    persistSession: true,
-    detectSessionInUrl: false,
-  },
-});
+/** Tarayıcı önizlemesi: EXPO_PUBLIC_DEMO=1 ile derlenince gerçek veritabanı yerine örnek veri kullanılır. */
+export const IS_DEMO = process.env.EXPO_PUBLIC_DEMO === '1';
+
+const realClient = () =>
+  createClient(url, anonKey, {
+    auth: {
+      storage: Platform.OS === 'web' && typeof window === 'undefined' ? undefined : AsyncStorage,
+      autoRefreshToken: true,
+      persistSession: true,
+      detectSessionInUrl: false,
+    },
+  });
+
+export const supabase: ReturnType<typeof realClient> = IS_DEMO
+  ? // eslint-disable-next-line @typescript-eslint/no-require-imports
+    (require('./demo/client').demoClient as ReturnType<typeof realClient>)
+  : realClient();
 
 /** Supabase hatasını kullanıcıya gösterilecek Türkçe metne çevirir. */
 export function errorText(e: unknown): string {

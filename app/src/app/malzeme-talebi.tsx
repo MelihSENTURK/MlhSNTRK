@@ -1,88 +1,125 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Chip, ErrorText, Field, Loading, Muted, Screen, Section } from '@/components/ui';
+import { Body, Button, Card, Chip, Empty, ErrorText, Field, Loading, Muted, Screen, Section } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { errorText, supabase } from '@/lib/supabase';
 import { must, useLoad } from '@/lib/use-load';
 
-const UNITS = ['adet', 'kg', 'lt', 'metre', 'kutu', 'paket'];
+type Material = { id: number; name: string; unit: string | null; category_id: number | null; category: string };
 
-/** Personel malzeme talebi oluşturur; önce postabaşına, sonra yöneticiye gider. */
+/**
+ * Malzeme talebi: önce kategori, sonra o kategorideki ürün seçilir; birim üründen gelir.
+ * Kişi yalnızca kendisine tanımlı ürünleri görür (material_visibility). Talep önce postabaşına, sonra yöneticiye gider.
+ */
 export default function MalzemeTalebi() {
   const { me } = useAuth();
-  const [projectId, setProjectId] = useState<number | null>(null);
+  const showProject = !!me && me.role !== 3;
+  const [categoryId, setCategoryId] = useState<number | null>(null);
   const [materialId, setMaterialId] = useState<number | null>(null);
-  const [text, setText] = useState('');
+  const [projectId, setProjectId] = useState<number | null>(null);
   const [qty, setQty] = useState('');
-  const [unit, setUnit] = useState('adet');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
-  const { data, loading } = useLoad(async () => {
-    const [projects, materials] = await Promise.all([
-      must<{ id: number; code: string }[]>(supabase.from('projects').select('id, code').eq('status', 'acik').order('code')),
-      must<{ id: number; name: string; unit: string | null }[]>(supabase.from('materials').select('*').order('name')),
+  const { data, loading, error } = useLoad(async () => {
+    const [materials, projects] = await Promise.all([
+      must<Material[]>(supabase.rpc('my_materials')),
+      showProject
+        ? must<{ id: number; code: string }[]>(supabase.from('projects').select('id, code').eq('status', 'acik').order('code'))
+        : Promise.resolve([]),
     ]);
-    return { projects, materials };
-  });
+    return { materials, projects };
+  }, [showProject]);
+
+  const categories = useMemo(() => {
+    const out: { id: number | null; name: string }[] = [];
+    for (const m of data?.materials ?? []) {
+      if (!out.some((c) => c.id === m.category_id)) out.push({ id: m.category_id, name: m.category });
+    }
+    return out;
+  }, [data]);
+
+  const items = (data?.materials ?? []).filter((m) => m.category_id === categoryId);
+  const material = data?.materials.find((m) => m.id === materialId);
 
   async function send() {
     setErr('');
-    const material = data?.materials.find((m) => m.id === materialId);
-    if (!material && !text.trim()) return setErr('Malzemeyi seçin ya da yazın');
+    if (!me) return setErr('Oturum bilgisi yükleniyor, tekrar deneyin');
+    if (!material) return setErr('Ürünü seçin');
     const quantity = Number(qty.replace(',', '.'));
     if (!qty.trim() || !(quantity > 0)) return setErr('Miktarı yazın');
     setBusy(true);
-    const { error } = await supabase.from('material_requests').insert({
-      requester_id: me!.id,
-      project_id: projectId,
-      material_id: material?.id ?? null,
-      material_text: material ? material.name : text.trim(),
+    const { error: e } = await supabase.from('material_requests').insert({
+      requester_id: me.id,
+      project_id: showProject ? projectId : null,
+      material_id: material.id,
+      material_text: material.name,
       quantity,
-      unit,
+      unit: material.unit,
       note: note.trim() || null,
     });
     setBusy(false);
-    if (error) setErr(errorText(error));
-    else router.replace('/taleplerim');
+    if (e) setErr(errorText(e));
+    else router.back();
   }
 
   if (loading && !data) return <Loading />;
 
   return (
     <Screen>
-      {!!data?.materials.length && (
+      <ErrorText>{error}</ErrorText>
+      {data && data.materials.length === 0 && (
+        <Empty>Size tanımlı malzeme yok. Yöneticinizden eklemesini isteyin.</Empty>
+      )}
+
+      {categories.length > 0 && (
         <>
-          <Section>Malzeme</Section>
+          <Section>Kategori</Section>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {data.materials.map((m) => (
+            {categories.map((c) => (
               <Chip
-                key={m.id}
-                label={m.name}
-                selected={materialId === m.id}
+                key={String(c.id)}
+                label={c.name}
+                selected={categoryId === c.id}
                 onPress={() => {
-                  setMaterialId(materialId === m.id ? null : m.id);
-                  if (m.unit) setUnit(m.unit);
+                  setCategoryId(c.id);
+                  setMaterialId(null);
                 }}
               />
             ))}
           </View>
-          <Muted>Listede yoksa aşağıya yazın.</Muted>
         </>
       )}
-      {!materialId && <Field label="Malzeme adı" value={text} onChangeText={setText} placeholder="Örn. Tiner, zımpara 80" />}
 
-      <Field label="Miktar" value={qty} onChangeText={setQty} keyboardType="decimal-pad" placeholder="0" />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {UNITS.map((u) => (
-          <Chip key={u} label={u} selected={unit === u} onPress={() => setUnit(u)} />
-        ))}
-      </View>
+      {categoryId !== null && (
+        <>
+          <Section>Ürün</Section>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {items.map((m) => (
+              <Chip key={m.id} label={m.name} selected={materialId === m.id} onPress={() => setMaterialId(m.id)} />
+            ))}
+          </View>
+        </>
+      )}
 
-      {!!data?.projects.length && (
+      {material && (
+        <Card style={{ gap: 10 }}>
+          <Body bold>{material.name}</Body>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
+            <View style={{ flex: 1 }}>
+              <Field label="Miktar" value={qty} onChangeText={setQty} keyboardType="decimal-pad" placeholder="0" />
+            </View>
+            <View style={{ paddingBottom: 12, minWidth: 48 }}>
+              <Body bold>{material.unit ?? 'adet'}</Body>
+            </View>
+          </View>
+        </Card>
+      )}
+
+      {showProject && !!data?.projects.length && (
         <>
           <Section>Proje (isteğe bağlı)</Section>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -93,9 +130,14 @@ export default function MalzemeTalebi() {
         </>
       )}
 
-      <Field label="Açıklama" value={note} onChangeText={setNote} multiline placeholder="Ne için lazım, ne zaman lazım?" />
-      <ErrorText>{err}</ErrorText>
-      <Button title="Talebi gönder" big loading={busy} onPress={send} />
+      {material && (
+        <>
+          <Field label="Açıklama" value={note} onChangeText={setNote} multiline placeholder="İsteğe bağlı" />
+          <ErrorText>{err}</ErrorText>
+          <Button title="Talebi gönder" big loading={busy} onPress={send} />
+        </>
+      )}
+      {!material && categoryId !== null && <Muted>Ürünü seçince miktar alanı açılır.</Muted>}
     </Screen>
   );
 }

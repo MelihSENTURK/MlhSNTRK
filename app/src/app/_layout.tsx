@@ -27,7 +27,6 @@ export default function RootLayout() {
         <Stack.Screen name="personel-duzenle" options={{ title: 'Personel Bilgileri' }} />
         <Stack.Screen name="malzeme-talebi" options={{ title: 'Malzeme Talebi' }} />
         <Stack.Screen name="izin-talebi" options={{ title: 'İzin Talebi' }} />
-        <Stack.Screen name="taleplerim" options={{ title: 'Taleplerim' }} />
         <Stack.Screen name="onaylar" options={{ title: 'Onay Bekleyenler' }} />
       </Stack>
     </AuthProvider>

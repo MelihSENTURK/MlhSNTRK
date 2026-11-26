@@ -1,0 +1,170 @@
+// Tarayıcı önizlemesi (demo modu) için örnek veriler. Gerçek veritabanına dokunulmaz.
+type Row = Record<string, any>;
+
+const now = Date.now();
+const ago = (min: number) => new Date(now - min * 60000).toISOString();
+const day = (d: number, h = 8) => {
+  const x = new Date(now);
+  x.setDate(x.getDate() + d);
+  x.setHours(h, 0, 0, 0);
+  return x.toISOString();
+};
+
+export function seed(): Record<string, Row[]> {
+  const personnel: Row[] = [
+    { id: 1, email: 'yonetici@demo.com', full_name: 'Melih Şentürk', department: 'Yönetim', title: null, role: 1, supervisor_id: null, shift: null, is_active: true },
+    { id: 2, email: 'postabasi@demo.com', full_name: 'Ahmet Yılmaz', department: 'Boya', title: 'Postabaşı', role: 2, supervisor_id: null, shift: 1, is_active: true },
+    { id: 3, email: 'personel@demo.com', full_name: 'Mehmet Kaya', department: 'Boya', title: 'Boyacı', role: 3, supervisor_id: 2, shift: 1, is_active: true },
+    { id: 4, email: 'ali@demo.com', full_name: 'Ali Demir', department: 'Boya', title: 'Rötuş', role: 3, supervisor_id: 2, shift: 1, is_active: true },
+    { id: 5, email: 'hasan@demo.com', full_name: 'Hasan Çelik', department: 'Kalite', title: null, role: 3, supervisor_id: 2, shift: 2, is_active: true },
+    { id: 6, email: 'veli@demo.com', full_name: 'Veli Aydın', department: 'Mekanik', title: null, role: 3, supervisor_id: 2, shift: 2, is_active: false },
+  ];
+  const customers: Row[] = [
+    { id: 1, name: 'GE' },
+    { id: 2, name: 'Siemens' },
+    { id: 3, name: 'Hitachi' },
+  ];
+  const products: Row[] = [
+    { id: 1, name: 'Kazan', sort_order: 1 },
+    { id: 2, name: 'Kapak', sort_order: 2 },
+    { id: 3, name: 'Aksesuar', sort_order: 3 },
+    { id: 4, name: 'Çelik', sort_order: 4 },
+  ];
+  const step_groups: Row[] = [
+    { id: 1, name: 'Genel', is_default: true, sort_order: 1 },
+    { id: 2, name: 'Müşteri Kontrol', is_default: false, sort_order: 2 },
+    { id: 3, name: 'Çinko', is_default: false, sort_order: 3 },
+    { id: 4, name: 'İç astar', is_default: false, sort_order: 4 },
+    { id: 5, name: 'Arakat', is_default: false, sort_order: 5 },
+    { id: 6, name: 'Arakat 2', is_default: false, sort_order: 6 },
+    { id: 8, name: 'Stripe Coat', is_default: false, sort_order: 8 },
+    { id: 9, name: 'Sonkat', is_default: false, sort_order: 9 },
+  ];
+  // [grup, kat adı, adım adı, plan dk]
+  const recipe: [number, string, string, number][] = [
+    [1, 'Kumlama', 'Kumlama', 180],
+    [1, 'Kumlama', 'Kumlama Kontrol', 30],
+    [3, 'Çinko', 'Çinko Metalizasyon', 240],
+    [4, 'İç astar', 'İç Astar Boya', 120],
+    [1, 'Astar', 'Astar Boya', 120],
+    [1, 'Astar', 'Astar Fırınlama', 90],
+    [8, 'Stripe Coat', 'Stripe Coat', 60],
+    [5, 'Arakat', 'Arakat Boya', 120],
+    [6, 'Arakat 2', 'Arakat 2 Boya', 120],
+    [2, 'Kontrol', 'Müşteri Kontrolü', 60],
+    [9, 'Sonkat', 'Sonkat Boya', 150],
+    [1, 'Final', 'Kalınlık Ölçümü', 30],
+  ];
+  const step_templates: Row[] = [];
+  for (const p of products) {
+    recipe.forEach(([group_id, coat_name, name, planned_minutes], i) => {
+      step_templates.push({
+        id: step_templates.length + 1,
+        product_id: p.id,
+        group_id,
+        coat_name,
+        seq: (i + 1) * 10,
+        name,
+        planned_minutes: p.id === 3 ? Math.round(planned_minutes / 2) : planned_minutes,
+        is_active: true,
+      });
+    });
+  }
+  const projects: Row[] = [
+    { id: 1, code: 'DS26-1110', customer_id: 1, marking: 'P0368/02', p_type: 'Kazan', plan_start: day(-10), plan_finish: day(12), status: 'acik' },
+    { id: 2, code: 'DS26-1124', customer_id: 2, marking: 'T-4471', p_type: 'Kazan', plan_start: day(-4), plan_finish: day(20), status: 'acik' },
+    { id: 3, code: 'DS26-1131', customer_id: 3, marking: null, p_type: 'Çelik', plan_start: day(-1), plan_finish: day(30), status: 'acik' },
+    { id: 4, code: 'DS26-1088', customer_id: 1, marking: 'P0301/01', p_type: 'Kazan', plan_start: day(-40), plan_finish: day(-5), status: 'tamamlandi' },
+  ];
+  const project_steps: Row[] = [];
+  const addSteps = (project_id: number, productIds: number[], groups: number[], doneCount: number, activeCount: number) => {
+    for (const pid of productIds) {
+      const tpl = step_templates.filter((t) => t.product_id === pid && (t.group_id === 1 || groups.includes(t.group_id)));
+      tpl.forEach((t, i) => {
+        const status = i < doneCount ? 'bitti' : i < doneCount + activeCount ? 'aktif' : 'bekliyor';
+        project_steps.push({
+          id: project_steps.length + 1,
+          project_id,
+          product_id: pid,
+          template_id: t.id,
+          seq: t.seq,
+          name: t.name,
+          coat_name: t.coat_name,
+          group_id: t.group_id,
+          planned_minutes: t.planned_minutes,
+          status,
+          started_at: status === 'bekliyor' ? null : ago(600 - i * 30),
+          finished_at: status === 'bitti' ? ago(400 - i * 30) : null,
+        });
+      });
+    }
+  };
+  addSteps(1, [1, 2], [3, 5, 9], 4, 1);
+  addSteps(2, [1, 3], [5, 9], 1, 1);
+  addSteps(3, [4], [9], 0, 0);
+  const active = project_steps.filter((s) => s.status === 'aktif');
+  const work_logs: Row[] = [
+    { id: 1, personnel_id: 3, project_step_id: active[0].id, started_at: ago(95), finished_at: null },
+    { id: 2, personnel_id: 4, project_step_id: active[1].id, started_at: ago(40), finished_at: null },
+    { id: 3, personnel_id: 3, project_step_id: project_steps[0].id, started_at: ago(900), finished_at: ago(700) },
+  ];
+  const material_categories: Row[] = ['Zımpara', 'Kişisel koruyucu', 'Maskeleme', 'Ekipman', 'Boya ve sarf'].map(
+    (name, i) => ({ id: i + 1, name, sort_order: i + 1 }),
+  );
+  // [kategori, ad, birim, kimler görür: '*' herkes, diğerleri görev (title)]
+  const catalog: [number, string, string, string[]][] = [
+    [1, 'Zımpara P80', 'adet', ['*']],
+    [1, 'Zımpara P120', 'adet', ['*']],
+    [1, 'Zımpara P240', 'adet', ['*']],
+    [2, 'Eldiven', 'çift', ['*']],
+    [2, 'Koruyucu gözlük', 'adet', ['*']],
+    [2, 'Tulum', 'adet', ['Boyacı']],
+    [2, 'Maske filtresi', 'adet', ['Boyacı']],
+    [3, 'Maskeleme bandı', 'rulo', ['*']],
+    [3, 'Maskeleme kağıdı', 'rulo', ['Boyacı', 'Rötuş']],
+    [4, 'El feneri', 'adet', ['*']],
+    [4, 'Zımpara makinesi', 'adet', ['Rötuş']],
+    [4, 'Pistole tabanca', 'adet', ['Rötuş']],
+    [4, 'Tetik filtre', 'adet', ['Boyacı']],
+    [5, 'Tiner', 'lt', ['Boyacı', 'Rötuş']],
+  ];
+  const materials: Row[] = catalog.map(([category_id, name, unit], i) => ({
+    id: i + 1,
+    name,
+    unit,
+    category_id,
+    sort_order: i,
+    is_active: true,
+  }));
+  const material_visibility: Row[] = [];
+  catalog.forEach(([, , , who], i) => {
+    for (const w of who)
+      material_visibility.push({ id: material_visibility.length + 1, material_id: i + 1, role: null, department: null, title: w === '*' ? null : w });
+    material_visibility.push({ id: material_visibility.length + 1, material_id: i + 1, role: 2, department: null, title: null });
+  });
+  const material_requests: Row[] = [
+    { id: 1, requester_id: 3, project_id: 1, material_id: 14, material_text: 'Tiner', quantity: 20, unit: 'lt', note: 'Arakat için', status: 'postabasi_bekliyor', reject_reason: null, created_at: ago(50) },
+    { id: 2, requester_id: 4, project_id: 2, material_id: 13, material_text: 'Tetik filtre', quantity: 5, unit: 'adet', note: null, status: 'yonetici_bekliyor', reject_reason: null, created_at: ago(300) },
+    { id: 3, requester_id: 3, project_id: 1, material_id: 8, material_text: 'Maskeleme bandı', quantity: 10, unit: 'rulo', note: null, status: 'onaylandi', reject_reason: null, created_at: ago(2000) },
+  ];
+  const leave_requests: Row[] = [
+    { id: 1, requester_id: 3, leave_type: 'Yıllık izin', start_at: day(7), end_at: day(9, 17), note: 'Aile ziyareti', status: 'postabasi_bekliyor', reject_reason: null, created_at: ago(120) },
+    { id: 2, requester_id: 5, leave_type: 'Saatlik izin', start_at: day(1, 14), end_at: day(1, 16), note: 'Hastane randevusu', status: 'yonetici_bekliyor', reject_reason: null, created_at: ago(600) },
+    { id: 3, requester_id: 3, leave_type: 'Mazeret izni', start_at: day(-15), end_at: day(-15, 17), note: null, status: 'reddedildi', reject_reason: 'Proje teslim haftası', created_at: ago(30000) },
+  ];
+  return {
+    personnel,
+    customers,
+    products,
+    step_groups,
+    step_templates,
+    projects,
+    project_steps,
+    work_logs,
+    material_categories,
+    materials,
+    material_visibility,
+    material_requests,
+    leave_requests,
+  };
+}

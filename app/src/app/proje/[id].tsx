@@ -118,6 +118,10 @@ export default function ProjeDetay() {
               .filter((s) => s.products?.name === p)
               .map((s) => {
                 const workers = data.logs.filter((l) => l.project_step_id === s.id);
+                // Aynı üründe önceki adımların hepsi bitmeden bu adım başlatılamaz
+                const waitingFor = data.steps.find(
+                  (x) => x.product_id === s.product_id && x.seq < s.seq && x.status !== 'bitti',
+                );
                 return (
                   <Card key={s.id} style={{ borderLeftWidth: 4, borderLeftColor: STATUS[s.status].color }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -141,7 +145,15 @@ export default function ProjeDetay() {
                       <Badge label={STATUS[s.status].label} color={STATUS[s.status].color} />
                     </View>
                     {canEdit && s.status === 'bekliyor' && (
-                      <Button title="Başlat" loading={busy === s.id} onPress={() => setStatus(s, 'aktif')} />
+                      <>
+                        <Button
+                          title="Başlat"
+                          disabled={!!waitingFor}
+                          loading={busy === s.id}
+                          onPress={() => setStatus(s, 'aktif')}
+                        />
+                        {waitingFor && <Muted>Önce "{waitingFor.name}" bitmeli</Muted>}
+                      </>
                     )}
                     {canEdit && s.status === 'aktif' && (
                       <Button title="Bitir" kind="success" loading={busy === s.id} onPress={() => setStatus(s, 'bitti')} />

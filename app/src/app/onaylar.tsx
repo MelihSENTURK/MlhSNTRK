@@ -13,7 +13,8 @@ import { useLoad } from '@/lib/use-load';
 export default function Onaylar() {
   const { me } = useAuth();
   const isAdmin = me?.role === 1;
-  const [stage, setStage] = useState<RequestStatus>(isAdmin ? 'yonetici_bekliyor' : 'postabasi_bekliyor');
+  const [picked, setStage] = useState<RequestStatus | null>(null);
+  const stage = picked ?? (isAdmin ? 'yonetici_bekliyor' : 'postabasi_bekliyor');
   const { data, loading, error, reload } = useLoad(() => loadRequests({ status: stage }), [stage]);
 
   if (loading && !data) return <Loading />;

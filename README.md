@@ -20,6 +20,14 @@ Boyahane saha ekipleri için mobil uygulama (Android / iOS).
 - Proje adımları, yöneticinin seçtiği ürün ve adım gruplarından üretilir. Grup 1 her projeye otomatik eklenir.
 - Talepler: Personel → Postabaşı onayı → Yönetici onayı.
 
+## Malzeme kataloğu ve kim neyi görür
+
+- `material_categories`: kategoriler (Zımpara, Kişisel koruyucu, Maskeleme, Ekipman ...)
+- `materials`: ürün, birim (`unit`), kategori, sıra, aktif/pasif
+- `material_visibility`: her satır bir ürünü bir gruba açar. Dolu sütunların hepsi kişiye uymalı, boş sütun "fark etmez":
+  `role` (1/2/3), `department`, `title` (personel kartındaki "Görev / ekip", ör. Boyacı, Rötuş). Tüm sütunlar boşsa ürün herkese açıktır.
+  Hiç satırı olmayan ürünü yalnızca yönetici görür.
+
 ## Klasörler
 
 - `supabase/migrations/` veritabanı şeması (sırayla Supabase SQL Editor'de çalıştırılır)
@@ -34,6 +42,20 @@ npm install
 npx expo start         # telefonda Expo Go ile QR kodu okutun
 ```
 
+## Tarayıcı önizlemesi
+
+Uygulamanın tüm ekranları, APK kurmadan tarayıcıda örnek veriyle denenebilir. Giriş ekranındaki
+"Önizleme modu" kartından Yönetici, Postabaşı ya da Personel seçilir. Önizleme gerçek veritabanına bağlanmaz.
+
+```bash
+cd app
+npm run web:demo      # saha-takip-onizleme.html (tek dosya, tarayıcıda açılır)
+npm run screenshots   # screenshots/ klasörüne her ekranın telefon boyutunda görüntüsü
+```
+
+GitHub'da her push'ta "Web önizleme" iş akışı aynı dosyayı ve ekran görüntülerini Actions sekmesinde
+çıktı olarak ekler. Android APK derlemesi bundan etkilenmez.
+
 ## Ekranlar
 
 | Ekran | Rol | İş |
@@ -45,6 +67,5 @@ npx expo start         # telefonda Expo Go ile QR kodu okutun
 | Proje adımları | 1, 2 | Ürün bazında adımlar, Başlat / Bitir |
 | Yeni proje | 1 | Ürün ve adım grubu seçimi, adım önizlemesi |
 | Personel | 1 | Ekle, düzenle, mail, yetki, postabaşı, vardiya |
-| Malzeme / İzin talebi | Herkes | Talep oluşturma |
-| Taleplerim | Herkes | Kendi taleplerinin durumu |
+| Malzeme / İzin talebi | Herkes | Talep oluşturma. Malzemede önce kategori, sonra ürün seçilir, birim üründen gelir. Sonuçlanmamış talepler ana ekranda ilgili butonun altında listelenir. |
 | Onaylar | 1, 2 | Onayla / reddet |

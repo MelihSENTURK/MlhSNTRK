@@ -1,0 +1,111 @@
+// Önizleme derlemesinin (dist-demo) her ekranının telefon boyutunda ekran görüntüsünü alır.
+// Kullanım: node scripts/screenshots.mjs <dist-klasörü> <çıktı-klasörü>
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+import { createServer } from 'node:http';
+import { readFile, mkdir } from 'node:fs/promises';
+import { extname, join } from 'node:path';
+
+const [dist = 'dist-demo', out = 'screenshots'] = process.argv.slice(2);
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.ico': 'image/x-icon', '.ttf': 'font/ttf', '.json': 'application/json' };
+const server = createServer(async (req, res) => {
+  const path = decodeURIComponent(req.url.split('?')[0]);
+  try {
+    const body = await readFile(join(dist, path));
+    res.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream' }).end(body);
+  } catch {
+    res.writeHead(200, { 'content-type': 'text/html' }).end(await readFile(join(dist, 'index.html')));
+  }
+}).listen(0);
+const base = `http://localhost:${server.address().port}`;
+await mkdir(out, { recursive: true });
+
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'tr-TR' });
+const page = await ctx.newPage();
+page.on('pageerror', (e) => console.error('HATA', page.url(), e.stack?.split('\n').slice(0,4).join(' | ')));
+
+const settle = () => page.waitForTimeout(900);
+let n = 0;
+async function shot(name) {
+  await settle();
+  n++;
+  const file = `${String(n).padStart(2, '0')}-${name}.png`;
+  await page.screenshot({ path: join(out, file), fullPage: false });
+  // Uzun sayfalar için tam boy da al
+  const h = await page.evaluate(() => Math.max(...[...document.querySelectorAll('div')].map((d) => d.scrollHeight)));
+  if (h > 900) {
+    await page.setViewportSize({ width: 390, height: Math.min(h + 120, 6000) });
+    await settle();
+    await page.screenshot({ path: join(out, file.replace('.png', '-tam.png')) });
+    await page.setViewportSize({ width: 390, height: 844 });
+  }
+  console.log(file);
+}
+const go = async (path) => {
+  await page.goto(base + path);
+  await settle();
+};
+const click = (text) => page.getByText(text, { exact: true }).first().click();
+async function loginAs(label) {
+  await page.evaluate(() => localStorage.clear());
+  await go('/giris');
+  await click(label);
+  await page.waitForTimeout(1200);
+}
+
+await go('/giris');
+await shot('giris');
+await page.getByPlaceholder('ornek@firma.com').fill('personel@demo.com');
+await page.waitForTimeout(1200);
+await shot('giris-mail-eslesti');
+await page.getByPlaceholder('ornek@firma.com').fill('yonetici@demo.com');
+await page.waitForTimeout(1200);
+await shot('giris-yonetici-sifre');
+
+// Personel
+await loginAs('Personel');
+await shot('personel-islerim-devam-eden-is');
+await click('İşi bitir');
+await shot('personel-islerim-is-bitince');
+await click('Malzeme talebi oluştur');
+await shot('personel-malzeme-kategori');
+await click('Ekipman');
+await click('Tetik filtre');
+await page.getByPlaceholder('0').fill('5');
+await shot('personel-malzeme-urun-secili');
+await go('/izin-talebi');
+await shot('personel-izin-talebi');
+
+// Postabaşı
+await loginAs('Postabaşı');
+await shot('postabasi-projeler');
+await go('/onaylar');
+await shot('postabasi-onaylar');
+await go('/proje/1');
+await shot('postabasi-proje-adimlari');
+
+// Yönetici
+await loginAs('Yönetici');
+await shot('yonetici-yonetim');
+await go('/onaylar');
+await shot('yonetici-onaylar');
+await go('/proje/2');
+await shot('yonetici-proje-adimlari');
+await go('/yeni-proje');
+await click('Kazan').catch(() => {});
+await page.getByText('Kazan', { exact: true }).nth(1).click();
+await page.getByText('5 · Arakat', { exact: true }).click();
+await shot('yonetici-yeni-proje');
+await go('/personeller');
+await shot('yonetici-personel-listesi');
+await go('/malzeme-talebi');
+await click('Kişisel koruyucu');
+await shot('yonetici-malzeme-talebi');
+await go('/personel-duzenle?id=3');
+await shot('yonetici-personel-duzenle');
+await go('/personel-duzenle');
+await shot('yonetici-personel-ekle');
+
+await browser.close();
+server.close();

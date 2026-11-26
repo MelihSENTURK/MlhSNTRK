@@ -15,6 +15,7 @@ export default function PersonelDuzenle() {
     full_name: '',
     email: '',
     department: '',
+    title: '',
     role: 3 as Role,
     supervisor_id: null as number | null,
     shift: null as number | null,
@@ -35,6 +36,7 @@ export default function PersonelDuzenle() {
         full_name: c.full_name,
         email: c.email ?? '',
         department: c.department ?? '',
+        title: c.title ?? '',
         role: c.role,
         supervisor_id: c.supervisor_id,
         shift: c.shift,
@@ -54,6 +56,7 @@ export default function PersonelDuzenle() {
       full_name: form.full_name.trim(),
       email: email || null,
       department: form.department.trim() || null,
+      title: form.title.trim() || null,
       role: form.role,
       supervisor_id: form.role === 3 ? form.supervisor_id : null,
       shift: form.shift,
@@ -84,6 +87,12 @@ export default function PersonelDuzenle() {
         placeholder="Boş bırakılırsa giriş yapamaz"
       />
       <Field label="Departman" value={form.department} onChangeText={(v) => set('department', v)} placeholder="Boya, Kalite, Mekanik..." />
+      <Field
+        label="Görev / ekip (hangi malzemeleri göreceğini belirler)"
+        value={form.title}
+        onChangeText={(v) => set('title', v)}
+        placeholder="Boyacı, Rötuş..."
+      />
 
       <Section>Yetki</Section>
       <View style={{ flexDirection: 'row', gap: 8 }}>

@@ -15,11 +15,15 @@ export default function Index() {
     return (
       <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: colors.bg }}>
         <Card style={{ gap: 12 }}>
-          <Title>Kaydınız bulunamadı</Title>
-          <Body>{session.user.email} adresi personel listesinde yok ya da pasif.</Body>
-          <Muted>Yöneticinizden mail adresinizi sisteme eklemesini isteyin, sonra tekrar deneyin.</Muted>
+          <Title>Oturum kapandı</Title>
+          <Body>
+            {session.user.email
+              ? `${session.user.email} adresi personel listesinde yok ya da pasif.`
+              : 'Hesabınıza başka bir cihazdan giriş yapılmış ya da kaydınız pasife alınmış.'}
+          </Body>
+          <Muted>Tekrar giriş yapın. Sorun sürerse yöneticinize başvurun.</Muted>
           <Button title="Tekrar dene" onPress={refreshMe} />
-          <Button title="Çıkış yap" kind="ghost" onPress={signOut} />
+          <Button title="Tekrar giriş yap" kind="ghost" onPress={signOut} />
         </Card>
       </View>
     );

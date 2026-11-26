@@ -38,7 +38,7 @@ npx expo start         # telefonda Expo Go ile QR kodu okutun
 
 | Ekran | Rol | İş |
 |---|---|---|
-| Giriş | Herkes | Mail listede varsa ad soyad ve departman görünür, "Giriş yap" aktif olur. Yönetici ayrıca mailine gelen kodu girer. Bir kişi aynı anda tek cihazda açık kalır. |
+| Giriş | Herkes | Mail listede varsa ad soyad ve departman görünür, "Giriş yap" aktif olur. Yönetici ayrıca şifresini girer (Supabase > Authentication > Users). Bir kişi aynı anda tek cihazda açık kalır. |
 | İşlerim | 3 | Devam eden iş, aktif adımlar, Başla / İşi bitir |
 | Projeler | 2 | Açık projeler, şu an çalışanlar, onay bekleyen talepler |
 | Yönetim | 1 | Projeler, yeni proje, personel, son onaylar |

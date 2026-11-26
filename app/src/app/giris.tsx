@@ -10,15 +10,14 @@ type Match = { full_name: string; department: string | null; needs_code: boolean
 
 /**
  * Mail eşleştirmeli giriş: mail listede varsa ad soyad ve departman görünür, "Giriş yap" aktif olur.
- * Yönetici hesabı için ek olarak mailine gelen 6 haneli kod istenir.
+ * Yönetici hesabı için ek olarak şifre istenir (Supabase > Authentication > Users'ta tanımlanır).
  */
 export default function Giris() {
   const { refreshMe } = useAuth();
   const [email, setEmail] = useState('');
   const [match, setMatch] = useState<Match | null>(null);
   const [checking, setChecking] = useState(false);
-  const [codeSent, setCodeSent] = useState(false);
-  const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -28,7 +27,7 @@ export default function Giris() {
   // Mail yazıldıkça listede var mı diye bak (yazmayı bitirmesi için kısa bekleme)
   useEffect(() => {
     setMatch(null);
-    setCodeSent(false);
+    setPassword('');
     setError('');
     if (!looksValid) return;
     let cancelled = false;
@@ -66,22 +65,13 @@ export default function Giris() {
     }
   }
 
-  async function sendCode() {
+  async function adminLogin() {
     setError('');
     setBusy(true);
-    const { error: e } = await supabase.auth.signInWithOtp({ email: cleanEmail, options: { shouldCreateUser: true } });
-    setBusy(false);
-    if (e) setError(errorText(e));
-    else setCodeSent(true);
-  }
-
-  async function verifyCode() {
-    setError('');
-    setBusy(true);
-    const { error: e } = await supabase.auth.verifyOtp({ email: cleanEmail, token: code.trim(), type: 'email' });
+    const { error: e } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
     if (!e) await refreshMe();
     setBusy(false);
-    if (e) setError(errorText(e));
+    if (e) setError(e.message.includes('Invalid login') ? 'Şifre hatalı' : errorText(e));
     else router.replace('/');
   }
 
@@ -120,24 +110,16 @@ export default function Giris() {
 
           {match && !match.needs_code && <Button title="Giriş yap" big loading={busy} onPress={login} />}
 
-          {match?.needs_code && !codeSent && (
-            <>
-              <Muted>Yönetici hesabı için mail adresinize bir giriş kodu gönderilecek.</Muted>
-              <Button title="Giriş kodu gönder" big loading={busy} onPress={sendCode} />
-            </>
-          )}
-
-          {match?.needs_code && codeSent && (
+          {match?.needs_code && (
             <>
               <Field
-                label="Mailinize gelen 6 haneli kod"
-                value={code}
-                onChangeText={setCode}
-                keyboardType="number-pad"
-                maxLength={6}
-                placeholder="123456"
+                label="Yönetici şifresi"
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry
+                autoCapitalize="none"
               />
-              <Button title="Giriş yap" big loading={busy} disabled={code.trim().length < 6} onPress={verifyCode} />
+              <Button title="Giriş yap" big loading={busy} disabled={!password} onPress={adminLogin} />
             </>
           )}
 

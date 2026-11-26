@@ -252,6 +252,12 @@ function rpcRun(name: string, a: Row): any {
     case 'set_step_status': {
       const s = db.project_steps.find((x) => x.id === a.p_step);
       if (!s) throw new Error('Adım yok');
+      if (a.p_status === 'aktif') {
+        const prev = db.project_steps.find(
+          (x) => x.project_id === s.project_id && x.product_id === s.product_id && x.seq < s.seq && x.status !== 'bitti',
+        );
+        if (prev) throw new Error(`Önce "${prev.name}" adımı bitmeli`);
+      }
       if (a.p_status === 'aktif') Object.assign(s, { status: 'aktif', started_at: s.started_at ?? nowIso() });
       else {
         Object.assign(s, { status: 'bitti', finished_at: nowIso() });

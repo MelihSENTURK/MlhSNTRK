@@ -20,15 +20,15 @@ export function seed(): Record<string, Row[]> {
     { id: 6, email: 'veli@demo.com', full_name: 'Veli Aydın', department: 'Mekanik', title: null, role: 3, supervisor_id: 2, shift: 2, is_active: false },
   ];
   const customers: Row[] = [
-    { id: 1, name: 'GE' },
-    { id: 2, name: 'Siemens' },
-    { id: 3, name: 'Hitachi' },
+    { id: 1, name: 'GE', is_active: true },
+    { id: 2, name: 'Siemens', is_active: true },
+    { id: 3, name: 'Hitachi', is_active: true },
   ];
   const products: Row[] = [
-    { id: 1, name: 'Kazan', sort_order: 1 },
-    { id: 2, name: 'Kapak', sort_order: 2 },
-    { id: 3, name: 'Aksesuar', sort_order: 3 },
-    { id: 4, name: 'Çelik', sort_order: 4 },
+    { id: 1, name: 'Kazan', is_active: true, sort_order: 1 },
+    { id: 2, name: 'Kapak', is_active: true, sort_order: 2 },
+    { id: 3, name: 'Aksesuar', is_active: true, sort_order: 3 },
+    { id: 4, name: 'Çelik', is_active: true, sort_order: 4 },
   ];
   const step_groups: Row[] = [
     { id: 1, name: 'Genel', is_default: true, sort_order: 1 },
@@ -63,6 +63,7 @@ export function seed(): Record<string, Row[]> {
         product_id: p.id,
         group_id,
         coat_name,
+        coat_no: i + 1,
         seq: (i + 1) * 10,
         name,
         planned_minutes: p.id === 3 ? Math.round(planned_minutes / 2) : planned_minutes,

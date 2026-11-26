@@ -1,14 +1,17 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 
+import { EditableChips } from '@/components/editable-chips';
 import { Body, Button, Card, Chip, ErrorText, Field, Loading, Muted, Screen, Section } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
+import { confirm } from '@/lib/confirm';
 import { formatMinutes } from '@/lib/format';
 import { errorText, supabase } from '@/lib/supabase';
 import { must, useLoad } from '@/lib/use-load';
 
 type Product = { id: number; name: string };
+type Customer = { id: number; name: string };
 type Group = { id: number; name: string; is_default: boolean };
 type Template = { id: number; product_id: number; group_id: number; seq: number; name: string; coat_name: string; planned_minutes: number };
 
@@ -25,7 +28,7 @@ function parseDate(s: string): string | null | 'hata' {
 export default function YeniProje() {
   const { me } = useAuth();
   const [code, setCode] = useState('');
-  const [customer, setCustomer] = useState('');
+  const [customerId, setCustomerId] = useState<number | null>(null);
   const [marking, setMarking] = useState('');
   const [finish, setFinish] = useState('');
   const [pType, setPType] = useState<'Kazan' | 'Çelik'>('Kazan');
@@ -34,9 +37,10 @@ export default function YeniProje() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
-  const { data, loading, error } = useLoad(async () => {
-    const [p, g, t] = await Promise.all([
-      must<Product[]>(supabase.from('products').select('id, name').order('sort_order')),
+  const { data, loading, error, reload } = useLoad(async () => {
+    const [c, p, g, t] = await Promise.all([
+      must<Customer[]>(supabase.from('customers').select('id, name').eq('is_active', true).order('name')),
+      must<Product[]>(supabase.from('products').select('id, name').eq('is_active', true).order('sort_order')),
       must<Group[]>(supabase.from('step_groups').select('id, name, is_default').order('sort_order')),
       must<Template[]>(
         supabase
@@ -46,7 +50,7 @@ export default function YeniProje() {
           .order('seq'),
       ),
     ]);
-    return { p, g, t };
+    return { c, p, g, t };
   });
 
   const preview = useMemo(() => {
@@ -57,6 +61,7 @@ export default function YeniProje() {
         (t) => t.product_id === pid && (defaults.includes(t.group_id) || groups.includes(t.group_id)),
       );
       return {
+        id: pid,
         product: data.p.find((p) => p.id === pid)?.name ?? '',
         steps,
         minutes: steps.reduce((a, s) => a + s.planned_minutes, 0),
@@ -75,13 +80,6 @@ export default function YeniProje() {
     if (planFinish === 'hata') return setErr('Tarihi GG.AA.YYYY şeklinde yazın');
     setBusy(true);
     try {
-      let customerId: number | null = null;
-      if (customer.trim()) {
-        const c = await must<{ id: number }>(
-          supabase.from('customers').upsert({ name: customer.trim() }, { onConflict: 'name' }).select('id').single(),
-        );
-        customerId = c.id;
-      }
       const project = await must<{ id: number }>(
         supabase
           .from('projects')
@@ -108,6 +106,28 @@ export default function YeniProje() {
     }
   }
 
+  // Müşteri / ürün listesi: ekle (aynı ad pasifse yeniden açılır) ve listeden çıkar (pasife al)
+  async function addRow(table: 'customers' | 'products', name: string, select: (id: number) => void) {
+    const extra = table === 'products' ? { sort_order: (data?.p.length ?? 0) + 1 } : {};
+    const { data: row, error: e } = await supabase
+      .from(table)
+      .upsert({ name, is_active: true, ...extra }, { onConflict: 'name' })
+      .select('id')
+      .single();
+    if (e) return errorText(e);
+    await reload();
+    select((row as { id: number }).id);
+    return null;
+  }
+  async function removeRow(table: 'customers' | 'products', id: number) {
+    const { error: e } = await supabase.from(table).update({ is_active: false }).eq('id', id);
+    if (e) return errorText(e);
+    if (table === 'customers' && customerId === id) setCustomerId(null);
+    if (table === 'products') setProducts((l) => l.filter((x) => x !== id));
+    await reload();
+    return null;
+  }
+
   if (loading && !data) return <Loading />;
   if (!data) return <ErrorText>{error}</ErrorText>;
 
@@ -116,7 +136,16 @@ export default function YeniProje() {
   return (
     <Screen>
       <Field label="Proje kodu" value={code} onChangeText={setCode} placeholder="DS26-1200" autoCapitalize="characters" />
-      <Field label="Müşteri" value={customer} onChangeText={setCustomer} placeholder="GE" />
+      <EditableChips
+        title="Müşteri"
+        items={data.c}
+        selected={customerId ? [customerId] : []}
+        onToggle={(id) => setCustomerId(customerId === id ? null : id)}
+        onAdd={(n) => addRow('customers', n, setCustomerId)}
+        onRemove={(c) => removeRow('customers', c.id)}
+        addLabel="Yeni müşteri adı"
+        searchable
+      />
       <Field label="Markalama" value={marking} onChangeText={setMarking} placeholder="P0368/02" />
       <Field label="Planlanan bitiş (GG.AA.YYYY)" value={finish} onChangeText={setFinish} placeholder="15.12.2026" />
       <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -124,12 +153,15 @@ export default function YeniProje() {
         <Chip label="Çelik" selected={pType === 'Çelik'} onPress={() => setPType('Çelik')} />
       </View>
 
-      <Section>Ürünler</Section>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {data.p.map((p) => (
-          <Chip key={p.id} label={p.name} selected={products.includes(p.id)} onPress={() => toggle(products, setProducts, p.id)} />
-        ))}
-      </View>
+      <EditableChips
+        title="Ürünler"
+        items={data.p}
+        selected={products}
+        onToggle={(id) => toggle(products, setProducts, id)}
+        onAdd={(n) => addRow('products', n, (id) => setProducts((l) => [...l, id]))}
+        onRemove={(p) => removeRow('products', p.id)}
+        addLabel="Yeni ürün adı"
+      />
 
       <Section>Adım grupları</Section>
       <Muted>Genel adımlar her projeye otomatik eklenir. Projede olan ek grupları seçin.</Muted>
@@ -156,16 +188,27 @@ export default function YeniProje() {
             {p.product}: {p.steps.length} adım · {formatMinutes(p.minutes)}
           </Body>
           <Muted>{p.steps.map((s) => s.name).join(' → ')}</Muted>
+          {!data.t.some((t) => t.product_id === p.id) && (
+            <Button
+              title={`${p.product} için adım şablonu ekle`}
+              kind="ghost"
+              onPress={() => router.push({ pathname: '/sablonlar', params: { urun: String(p.id) } })}
+            />
+          )}
         </Card>
       ))}
 
       <ErrorText>{err}</ErrorText>
-      <Button title="Projeyi oluştur" big loading={busy} disabled={!total} onPress={() => {
-        Alert.alert('Proje oluşturulsun mu?', `${code.trim().toUpperCase()} için ${total} adım oluşturulacak.`, [
-          { text: 'Vazgeç', style: 'cancel' },
-          { text: 'Oluştur', onPress: save },
-        ]);
-      }} />
+      <Button
+        title="Projeyi oluştur"
+        big
+        loading={busy}
+        disabled={!total}
+        onPress={async () => {
+          if (await confirm('Proje oluşturulsun mu?', `${code.trim().toUpperCase()} için ${total} adım oluşturulacak.`, 'Oluştur'))
+            save();
+        }}
+      />
     </Screen>
   );
 }

@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Alert } from 'react-native';
 
 import { formatDateTime, formatMinutes, minutesSince } from '@/lib/format';
+import { notify } from '@/lib/confirm';
 import { errorText, supabase } from '@/lib/supabase';
 import type { WorkLog } from '@/lib/types';
 import { Body, Button, Card, Muted, Title, colors } from './ui';
@@ -26,7 +26,7 @@ export function CurrentWork({ log, onChanged }: { log: WorkLog | null; onChanged
     setBusy(true);
     const { error } = await supabase.rpc('finish_work');
     setBusy(false);
-    if (error) Alert.alert('Hata', errorText(error));
+    if (error) notify('Hata', errorText(error));
     else onChanged();
   }
 

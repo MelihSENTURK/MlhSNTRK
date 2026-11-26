@@ -219,6 +219,7 @@ function defaults(table: string): Row {
   if (table === 'material_requests' || table === 'leave_requests') return { status: 'postabasi_bekliyor', reject_reason: null };
   if (table === 'personnel') return { is_active: true, title: null };
   if (table === 'projects') return { status: 'acik' };
+  if (table === 'customers' || table === 'products') return { is_active: true };
   return {};
 }
 

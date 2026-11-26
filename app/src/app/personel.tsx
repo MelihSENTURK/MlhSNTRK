@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 
 import { CurrentWork } from '@/components/current-work';
 import { RequestMenu } from '@/components/menu';
@@ -7,6 +7,7 @@ import { Body, Button, Card, Empty, ErrorText, Loading, Muted, Screen, Section }
 import { useAuth } from '@/lib/auth';
 import { formatMinutes } from '@/lib/format';
 import { groupSteps, loadActiveSteps, loadOpenWork } from '@/lib/queries';
+import { notify } from '@/lib/confirm';
 import { errorText, supabase } from '@/lib/supabase';
 import { useLoad } from '@/lib/use-load';
 
@@ -25,7 +26,7 @@ export default function PersonelHome() {
     setStarting(stepId);
     const { error: e } = await supabase.rpc('start_work', { p_step: stepId });
     setStarting(null);
-    if (e) Alert.alert('İşe başlanamadı', errorText(e));
+    if (e) notify('İşe başlanamadı', errorText(e));
     else reload();
   }
 

@@ -293,7 +293,7 @@ end $$;
 
 -- ============ RAPOR GÖRÜNÜMLERİ (Power BI / Excel) ============
 
-create view v_work_logs as
+create view v_work_logs with (security_invoker = true) as
 select w.id, w.started_at, w.finished_at,
        round(extract(epoch from (coalesce(w.finished_at, now()) - w.started_at)) / 60) as minutes,
        p.id as personnel_id, p.full_name, p.department,
@@ -306,7 +306,7 @@ select w.id, w.started_at, w.finished_at,
   left join customers c on c.id = pr.customer_id
   join products pd on pd.id = s.product_id;
 
-create view v_project_progress as
+create view v_project_progress with (security_invoker = true) as
 select pr.code, c.name as customer, pr.status,
        count(*) as total_steps,
        count(*) filter (where s.status = 'bitti') as done_steps,

@@ -1,0 +1,35 @@
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+
+import { colors } from '@/components/ui';
+import { AuthProvider } from '@/lib/auth';
+
+export default function RootLayout() {
+  return (
+    <AuthProvider>
+      <StatusBar style="light" />
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: colors.primary },
+          headerTintColor: '#FFFFFF',
+          headerTitleStyle: { fontWeight: '700' },
+          contentStyle: { backgroundColor: colors.bg },
+          headerBackTitle: 'Geri',
+        }}>
+        <Stack.Screen name="index" options={{ headerShown: false }} />
+        <Stack.Screen name="giris" options={{ headerShown: false }} />
+        <Stack.Screen name="personel" options={{ title: 'İşlerim', headerBackVisible: false }} />
+        <Stack.Screen name="formen" options={{ title: 'Projeler', headerBackVisible: false }} />
+        <Stack.Screen name="yonetici" options={{ title: 'Yönetim', headerBackVisible: false }} />
+        <Stack.Screen name="proje/[id]" options={{ title: 'Proje Adımları' }} />
+        <Stack.Screen name="yeni-proje" options={{ title: 'Yeni Proje' }} />
+        <Stack.Screen name="personeller" options={{ title: 'Personel' }} />
+        <Stack.Screen name="personel-duzenle" options={{ title: 'Personel Bilgileri' }} />
+        <Stack.Screen name="malzeme-talebi" options={{ title: 'Malzeme Talebi' }} />
+        <Stack.Screen name="izin-talebi" options={{ title: 'İzin Talebi' }} />
+        <Stack.Screen name="taleplerim" options={{ title: 'Taleplerim' }} />
+        <Stack.Screen name="onaylar" options={{ title: 'Onay Bekleyenler' }} />
+      </Stack>
+    </AuthProvider>
+  );
+}

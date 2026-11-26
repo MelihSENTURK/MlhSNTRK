@@ -1,0 +1,30 @@
+import { router } from 'expo-router';
+import { View } from 'react-native';
+
+import { RequestMenu } from '@/components/menu';
+import { loadOverview, ProjectsOverview } from '@/components/projects-overview';
+import { Button, ErrorText, Loading, Screen } from '@/components/ui';
+import { useLoad } from '@/lib/use-load';
+
+/** Rol 1: her şeyi yönetir; postabaşının onayladığı talepler buraya düşer. */
+export default function YoneticiHome() {
+  const { data, loading, error, reload } = useLoad(() => loadOverview('yonetici_bekliyor'));
+  if (loading && !data) return <Loading />;
+  return (
+    <Screen refreshing={loading} onRefresh={reload}>
+      <ErrorText>{error}</ErrorText>
+      <Button
+        title={`Onay bekleyen talepler (${data?.pending ?? 0})`}
+        kind={data?.pending ? 'primary' : 'ghost'}
+        big
+        onPress={() => router.push('/onaylar')}
+      />
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Button title="+ Yeni proje" kind="secondary" style={{ flex: 1 }} onPress={() => router.push('/yeni-proje')} />
+        <Button title="Personel" kind="secondary" style={{ flex: 1 }} onPress={() => router.push('/personeller')} />
+      </View>
+      {data && <ProjectsOverview data={data} />}
+      <RequestMenu />
+    </Screen>
+  );
+}

@@ -1,0 +1,95 @@
+export type Role = 1 | 2 | 3;
+
+export const ROLE_NAMES: Record<Role, string> = {
+  1: 'Yönetici',
+  2: 'Postabaşı',
+  3: 'Personel',
+};
+
+export type Personnel = {
+  id: number;
+  email: string | null;
+  full_name: string;
+  department: string | null;
+  title: string | null;
+  role: Role;
+  supervisor_id: number | null;
+  shift: number | null;
+  is_active: boolean;
+};
+
+export type Project = {
+  id: number;
+  code: string;
+  customer_id: number | null;
+  marking: string | null;
+  p_type: string | null;
+  plan_start: string | null;
+  plan_finish: string | null;
+  status: 'acik' | 'tamamlandi' | 'iptal';
+  customers?: { name: string } | null;
+};
+
+export type StepStatus = 'bekliyor' | 'aktif' | 'bitti';
+
+export type ProjectStep = {
+  id: number;
+  project_id: number;
+  product_id: number;
+  seq: number;
+  name: string;
+  coat_name: string | null;
+  group_id: number | null;
+  planned_minutes: number;
+  status: StepStatus;
+  started_at: string | null;
+  finished_at: string | null;
+  products?: { name: string } | null;
+  projects?: { code: string; customers?: { name: string } | null } | null;
+};
+
+export type WorkLog = {
+  id: number;
+  personnel_id: number;
+  project_step_id: number;
+  started_at: string;
+  finished_at: string | null;
+  project_steps?: ProjectStep | null;
+};
+
+export type RequestStatus = 'postabasi_bekliyor' | 'yonetici_bekliyor' | 'onaylandi' | 'reddedildi';
+
+export const REQUEST_STATUS_TEXT: Record<RequestStatus, string> = {
+  postabasi_bekliyor: 'Postabaşı onayı bekliyor',
+  yonetici_bekliyor: 'Yönetici onayı bekliyor',
+  onaylandi: 'Onaylandı',
+  reddedildi: 'Reddedildi',
+};
+
+export type MaterialRequest = {
+  id: number;
+  requester_id: number;
+  project_id: number | null;
+  material_text: string | null;
+  quantity: number | null;
+  unit: string | null;
+  note: string | null;
+  status: RequestStatus;
+  reject_reason: string | null;
+  created_at: string;
+  personnel?: { full_name: string } | null;
+  projects?: { code: string } | null;
+};
+
+export type LeaveRequest = {
+  id: number;
+  requester_id: number;
+  leave_type: string;
+  start_at: string;
+  end_at: string;
+  note: string | null;
+  status: RequestStatus;
+  reject_reason: string | null;
+  created_at: string;
+  personnel?: { full_name: string } | null;
+};

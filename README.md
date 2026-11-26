@@ -22,4 +22,29 @@ Boyahane saha ekipleri için mobil uygulama (Android / iOS).
 
 ## Klasörler
 
-- `supabase/migrations/` veritabanı şeması
+- `supabase/migrations/` veritabanı şeması (sırayla Supabase SQL Editor'de çalıştırılır)
+- `app/` mobil uygulama (Expo, React Native)
+
+## Uygulamayı çalıştırma
+
+```bash
+cd app
+cp .env.example .env   # EXPO_PUBLIC_SUPABASE_ANON_KEY değerini doldurun
+npm install
+npx expo start         # telefonda Expo Go ile QR kodu okutun
+```
+
+## Ekranlar
+
+| Ekran | Rol | İş |
+|---|---|---|
+| Giriş | Herkes | Mail adresine gelen 6 haneli kodla şifresiz giriş |
+| İşlerim | 3 | Devam eden iş, aktif adımlar, Başla / İşi bitir |
+| Projeler | 2 | Açık projeler, şu an çalışanlar, onay bekleyen talepler |
+| Yönetim | 1 | Projeler, yeni proje, personel, son onaylar |
+| Proje adımları | 1, 2 | Ürün bazında adımlar, Başlat / Bitir |
+| Yeni proje | 1 | Ürün ve adım grubu seçimi, adım önizlemesi |
+| Personel | 1 | Ekle, düzenle, mail, yetki, postabaşı, vardiya |
+| Malzeme / İzin talebi | Herkes | Talep oluşturma |
+| Taleplerim | Herkes | Kendi taleplerinin durumu |
+| Onaylar | 1, 2 | Onayla / reddet |

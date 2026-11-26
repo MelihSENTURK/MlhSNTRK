@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Saha Takip",
-    "slug": "saha-takip",
+    "slug": "mlhsntrk",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -10,7 +10,8 @@
     "ios": {
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "com.baysan.sahatakip",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "buildNumber": "1"
     },
     "android": {
       "adaptiveIcon": {
@@ -20,7 +21,8 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.baysan.sahatakip"
+      "package": "com.baysan.sahatakip",
+      "versionCode": 1
     },
     "web": {
       "output": "single",
@@ -40,6 +42,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "owner": "alkodrass-team",
+    "extra": {
+      "eas": {
+        "projectId": "0d3b44aa-cb35-4c28-8068-d9d1901a78ed"
+      }
     }
   }
 }

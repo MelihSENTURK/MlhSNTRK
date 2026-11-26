@@ -1,0 +1,341 @@
+// Demo modu: Supabase istemcisinin uygulamada kullanılan kısmını bellekteki örnek veriyle taklit eder.
+// Yalnızca EXPO_PUBLIC_DEMO=1 ile derlenen tarayıcı önizlemesinde kullanılır.
+import { seed } from './data';
+
+type Row = Record<string, any>;
+type Result = { data: any; error: { message: string } | null; count?: number | null };
+
+const db = seed();
+const nextId = (t: string) => Math.max(0, ...db[t].map((r) => r.id)) + 1;
+const nowIso = () => new Date().toISOString();
+
+// ---------- oturum ----------
+const KEY = 'saha-demo-user';
+function readUser(): number | null {
+  try {
+    const v = globalThis.localStorage?.getItem(KEY);
+    return v ? Number(v) : null;
+  } catch {
+    return null;
+  }
+}
+function writeUser(id: number | null) {
+  try {
+    if (id) globalThis.localStorage?.setItem(KEY, String(id));
+    else globalThis.localStorage?.removeItem(KEY);
+  } catch {}
+}
+let userId: number | null = readUser();
+let pendingAnon = false;
+const listeners = new Set<(e: string, s: any) => void>();
+
+function session() {
+  if (!userId && !pendingAnon) return null;
+  const p = db.personnel.find((x) => x.id === userId);
+  return { access_token: 'demo', user: { id: `demo-${userId ?? 'anon'}`, email: p?.email ?? null } };
+}
+function emit(event: string) {
+  const s = session();
+  listeners.forEach((fn) => fn(event, s));
+}
+const me = () => db.personnel.find((x) => x.id === userId) ?? null;
+
+/** Demo çubuğundan rol/kişi değiştirmek için. */
+export function demoSignIn(personnelId: number) {
+  userId = personnelId;
+  pendingAnon = false;
+  writeUser(personnelId);
+  emit('SIGNED_IN');
+}
+
+// ---------- select ayrıştırma ----------
+type Sel = { cols: string[]; star: boolean; embeds: { name: string; sel: Sel }[] };
+function splitTop(s: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let cur = '';
+  for (const ch of s) {
+    if (ch === '(') depth++;
+    if (ch === ')') depth--;
+    if (ch === ',' && depth === 0) {
+      out.push(cur.trim());
+      cur = '';
+    } else cur += ch;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+function parseSel(s: string): Sel {
+  const sel: Sel = { cols: [], star: false, embeds: [] };
+  for (const part of splitTop(s || '*')) {
+    const i = part.indexOf('(');
+    if (part === '*') sel.star = true;
+    else if (i > 0) sel.embeds.push({ name: part.slice(0, i).split('!')[0].trim(), sel: parseSel(part.slice(i + 1, -1)) });
+    else sel.cols.push(part);
+  }
+  return sel;
+}
+function fkFor(row: Row, embed: string): string {
+  if (embed === 'personnel') return 'requester_id' in row ? 'requester_id' : 'personnel_id';
+  return { customers: 'customer_id', products: 'product_id', projects: 'project_id', project_steps: 'project_step_id' }[embed] ?? `${embed}_id`;
+}
+function shape(row: Row, sel: Sel): Row {
+  const out: Row = sel.star ? { ...row } : {};
+  for (const c of sel.cols) out[c] = row[c];
+  for (const e of sel.embeds) {
+    const target = db[e.name]?.find((r) => r.id === row[fkFor(row, e.name)]);
+    out[e.name] = target ? shape(target, e.sel) : null;
+  }
+  return out;
+}
+
+// ---------- sorgu ----------
+class Query implements PromiseLike<Result> {
+  private filters: ((r: Row) => boolean)[] = [];
+  private orders: { col: string; asc: boolean }[] = [];
+  private max: number | null = null;
+  private sel: Sel | null = null;
+  private head = false;
+  private countOpt = false;
+  private one: 'single' | 'maybe' | null = null;
+  private op: 'select' | 'insert' | 'update' | 'upsert' | 'delete' = 'select';
+  private payload: any = null;
+  private conflict = 'id';
+
+  constructor(private table: string) {}
+
+  select(cols = '*', opts?: { count?: string; head?: boolean }) {
+    this.sel = parseSel(cols);
+    this.head = !!opts?.head;
+    this.countOpt = !!opts?.count;
+    return this;
+  }
+  insert(v: any) {
+    this.op = 'insert';
+    this.payload = v;
+    return this;
+  }
+  update(v: any) {
+    this.op = 'update';
+    this.payload = v;
+    return this;
+  }
+  upsert(v: any, o?: { onConflict?: string }) {
+    this.op = 'upsert';
+    this.payload = v;
+    this.conflict = o?.onConflict ?? 'id';
+    return this;
+  }
+  delete() {
+    this.op = 'delete';
+    return this;
+  }
+  eq(c: string, v: any) {
+    this.filters.push((r) => r[c] === v);
+    return this;
+  }
+  neq(c: string, v: any) {
+    this.filters.push((r) => r[c] !== v);
+    return this;
+  }
+  is(c: string, v: any) {
+    this.filters.push((r) => (r[c] ?? null) === v);
+    return this;
+  }
+  in(c: string, vs: any[]) {
+    this.filters.push((r) => vs.includes(r[c]));
+    return this;
+  }
+  order(col: string, o?: { ascending?: boolean }) {
+    this.orders.push({ col, asc: o?.ascending !== false });
+    return this;
+  }
+  limit(n: number) {
+    this.max = n;
+    return this;
+  }
+  single() {
+    this.one = 'single';
+    return this;
+  }
+  maybeSingle() {
+    this.one = 'maybe';
+    return this;
+  }
+
+  private run(): Result {
+    const rows = db[this.table];
+    if (!rows) return { data: null, error: { message: `Demo: ${this.table} tablosu yok` } };
+    let out: Row[];
+    if (this.op === 'insert' || this.op === 'upsert') {
+      const list = Array.isArray(this.payload) ? this.payload : [this.payload];
+      out = list.map((v: Row) => {
+        if (this.op === 'upsert') {
+          const ex = rows.find((r) => r[this.conflict] === v[this.conflict]);
+          if (ex) return Object.assign(ex, v);
+        }
+        if (this.table === 'projects' && rows.some((r) => r.code === v.code))
+          throw new Error('duplicate key value violates unique constraint');
+        const r = { id: nextId(this.table), created_at: nowIso(), ...defaults(this.table), ...v };
+        rows.push(r);
+        return r;
+      });
+    } else {
+      out = rows.filter((r) => this.filters.every((f) => f(r)));
+      if (this.op === 'update') out.forEach((r) => Object.assign(r, this.payload));
+      if (this.op === 'delete') db[this.table] = rows.filter((r) => !out.includes(r));
+    }
+    if (this.op !== 'select' && !this.sel) return { data: null, error: null };
+    for (const o of [...this.orders].reverse()) {
+      out = [...out].sort((a, b) => {
+        const x = a[o.col];
+        const y = b[o.col];
+        const c = x === y ? 0 : x == null ? 1 : y == null ? -1 : x < y ? -1 : 1;
+        return o.asc ? c : -c;
+      });
+    }
+    const count = out.length;
+    if (this.max != null) out = out.slice(0, this.max);
+    const data = this.head ? null : out.map((r) => shape(r, this.sel ?? parseSel('*')));
+    if (this.one) {
+      if (!data?.length) return this.one === 'maybe' ? { data: null, error: null } : { data: null, error: { message: 'Kayıt bulunamadı' } };
+      return { data: data[0], error: null };
+    }
+    return { data, error: null, count: this.countOpt ? count : null };
+  }
+
+  then<A = Result, B = never>(ok?: ((v: Result) => A | PromiseLike<A>) | null, fail?: ((e: any) => B | PromiseLike<B>) | null) {
+    let res: Result;
+    try {
+      res = this.run();
+    } catch (e) {
+      res = { data: null, error: { message: (e as Error).message } };
+    }
+    return new Promise<Result>((r) => setTimeout(() => r(res), 120)).then(ok, fail);
+  }
+}
+
+function defaults(table: string): Row {
+  if (table === 'material_requests' || table === 'leave_requests') return { status: 'postabasi_bekliyor', reject_reason: null };
+  if (table === 'personnel') return { is_active: true, title: null };
+  if (table === 'projects') return { status: 'acik' };
+  return {};
+}
+
+// ---------- RPC ----------
+function rpcRun(name: string, a: Row): any {
+  const who = me();
+  switch (name) {
+    case 'link_me':
+      return who;
+    case 'check_email': {
+      const p = db.personnel.find((x) => x.email?.toLowerCase() === String(a.p_email).trim().toLowerCase() && x.is_active);
+      return p ? [{ full_name: p.full_name, department: p.department, needs_code: p.role === 1 }] : [];
+    }
+    case 'claim_personnel': {
+      const p = db.personnel.find((x) => x.email?.toLowerCase() === String(a.p_email).trim().toLowerCase() && x.is_active);
+      if (!p) throw new Error('Bu mail adresi kayıtlı değil');
+      demoSignIn(p.id);
+      return p;
+    }
+    case 'start_work': {
+      if (!who) throw new Error('Personel kaydı bulunamadı');
+      if (!db.project_steps.some((s) => s.id === a.p_step && s.status === 'aktif')) throw new Error('Bu adım aktif değil');
+      if (db.work_logs.some((w) => w.personnel_id === who.id && !w.finished_at)) throw new Error('Önce devam eden işinizi bitirin');
+      const id = nextId('work_logs');
+      db.work_logs.push({ id, personnel_id: who.id, project_step_id: a.p_step, started_at: nowIso(), finished_at: null });
+      return id;
+    }
+    case 'finish_work':
+      db.work_logs.filter((w) => w.personnel_id === who?.id && !w.finished_at).forEach((w) => (w.finished_at = nowIso()));
+      return null;
+    case 'set_step_status': {
+      const s = db.project_steps.find((x) => x.id === a.p_step);
+      if (!s) throw new Error('Adım yok');
+      if (a.p_status === 'aktif') Object.assign(s, { status: 'aktif', started_at: s.started_at ?? nowIso() });
+      else {
+        Object.assign(s, { status: 'bitti', finished_at: nowIso() });
+        db.work_logs.filter((w) => w.project_step_id === s.id && !w.finished_at).forEach((w) => (w.finished_at = nowIso()));
+      }
+      return null;
+    }
+    case 'decide_request': {
+      const t = a.p_kind === 'malzeme' ? 'material_requests' : 'leave_requests';
+      const r = db[t].find((x) => x.id === a.p_id);
+      if (!r || !who) throw new Error('Talep yok');
+      if (r.status === 'postabasi_bekliyor' && who.role <= 2) r.status = a.p_approve ? 'yonetici_bekliyor' : 'reddedildi';
+      else if (r.status === 'yonetici_bekliyor' && who.role === 1) r.status = a.p_approve ? 'onaylandi' : 'reddedildi';
+      else throw new Error('Bu talebi onaylama yetkiniz yok');
+      r.reject_reason = a.p_reason ?? null;
+      return null;
+    }
+    case 'create_project_steps': {
+      const defs = db.step_groups.filter((g) => g.is_default).map((g) => g.id);
+      const tpl = db.step_templates.filter(
+        (t) => a.p_products.includes(t.product_id) && (defs.includes(t.group_id) || a.p_groups.includes(t.group_id)),
+      );
+      for (const t of tpl) {
+        db.project_steps.push({
+          id: nextId('project_steps'),
+          project_id: a.p_project,
+          product_id: t.product_id,
+          template_id: t.id,
+          seq: t.seq,
+          name: t.name,
+          coat_name: t.coat_name,
+          group_id: t.group_id,
+          planned_minutes: t.planned_minutes,
+          status: 'bekliyor',
+          started_at: null,
+          finished_at: null,
+        });
+      }
+      return tpl.length;
+    }
+    default:
+      throw new Error(`Demo: ${name} fonksiyonu yok`);
+  }
+}
+
+const delay = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(v), 150));
+
+export const demoClient = {
+  from: (t: string) => new Query(t),
+  rpc: (name: string, args: Row = {}) => {
+    try {
+      return delay({ data: rpcRun(name, args), error: null });
+    } catch (e) {
+      return delay({ data: null, error: { message: (e as Error).message } });
+    }
+  },
+  auth: {
+    getSession: () => delay({ data: { session: session() }, error: null }),
+    signInAnonymously: () => {
+      pendingAnon = true;
+      return delay({ data: { session: session() }, error: null });
+    },
+    signInWithPassword: ({ email }: { email: string; password: string }) => {
+      const p = db.personnel.find((x) => x.email === email.toLowerCase() && x.role === 1);
+      if (!p) return delay({ data: null, error: { message: 'Invalid login credentials' } });
+      demoSignIn(p.id);
+      return delay({ data: { session: session() }, error: null });
+    },
+    signOut: () => {
+      userId = null;
+      pendingAnon = false;
+      writeUser(null);
+      emit('SIGNED_OUT');
+      return delay({ error: null });
+    },
+    onAuthStateChange: (fn: (e: string, s: any) => void) => {
+      listeners.add(fn);
+      return { data: { subscription: { unsubscribe: () => listeners.delete(fn) } } };
+    },
+  },
+};
+
+export const DEMO_USERS = [
+  { id: 1, label: 'Yönetici' },
+  { id: 2, label: 'Postabaşı' },
+  { id: 3, label: 'Personel' },
+];

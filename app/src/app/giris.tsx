@@ -2,9 +2,10 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 
+import { DemoPicker } from '@/components/demo-picker';
 import { Body, Button, Card, ErrorText, Field, Muted, Title, colors } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { errorText, supabase } from '@/lib/supabase';
+import { errorText, IS_DEMO, supabase } from '@/lib/supabase';
 
 type Match = { full_name: string; department: string | null; needs_code: boolean };
 
@@ -81,6 +82,7 @@ export default function Giris() {
         <Image source={require('@/assets/images/icon.png')} style={styles.logo} />
         <Title>Saha Takip</Title>
         <Muted>Boyahane iş, malzeme ve izin takibi</Muted>
+        {IS_DEMO && <DemoPicker />}
         <Card style={{ gap: 14, alignSelf: 'stretch', marginTop: 16 }}>
           <Field
             label="Mail adresiniz"

@@ -43,3 +43,6 @@ example
 /android
 
 .env
+dist-demo/
+screenshots/
+saha-takip-onizleme.html

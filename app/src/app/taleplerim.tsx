@@ -6,7 +6,10 @@ import { useLoad } from '@/lib/use-load';
 
 export default function Taleplerim() {
   const { me } = useAuth();
-  const { data, loading, error, reload } = useLoad(() => loadRequests({ requesterId: me!.id }), [me?.id]);
+  const { data, loading, error, reload } = useLoad(
+    async () => (me ? loadRequests({ requesterId: me.id }) : null),
+    [me?.id],
+  );
   if (loading && !data) return <Loading />;
   return (
     <Screen refreshing={loading} onRefresh={reload}>

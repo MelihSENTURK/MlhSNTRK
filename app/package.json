@@ -39,7 +39,9 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "web:demo": "EXPO_PUBLIC_DEMO=1 expo export --platform web --output-dir dist-demo && node scripts/standalone.mjs dist-demo saha-takip-onizleme.html",
+    "screenshots": "node scripts/screenshots.mjs dist-demo screenshots"
   },
   "private": true
 }

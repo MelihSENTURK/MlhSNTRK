@@ -31,13 +31,14 @@ export default function MalzemeTalebi() {
 
   async function send() {
     setErr('');
+    if (!me) return setErr('Oturum bilgisi yükleniyor, tekrar deneyin');
     const material = data?.materials.find((m) => m.id === materialId);
     if (!material && !text.trim()) return setErr('Malzemeyi seçin ya da yazın');
     const quantity = Number(qty.replace(',', '.'));
     if (!qty.trim() || !(quantity > 0)) return setErr('Miktarı yazın');
     setBusy(true);
     const { error } = await supabase.from('material_requests').insert({
-      requester_id: me!.id,
+      requester_id: me?.id,
       project_id: projectId,
       material_id: material?.id ?? null,
       material_text: material ? material.name : text.trim(),

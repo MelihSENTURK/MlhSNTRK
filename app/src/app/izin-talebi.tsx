@@ -50,9 +50,10 @@ export default function IzinTalebi() {
 
   async function send() {
     setErr('');
+    if (!me) return setErr('Oturum bilgisi yükleniyor, tekrar deneyin');
     setBusy(true);
     const { error } = await supabase.from('leave_requests').insert({
-      requester_id: me!.id,
+      requester_id: me?.id,
       leave_type: type,
       start_at: start.toISOString(),
       end_at: end.toISOString(),

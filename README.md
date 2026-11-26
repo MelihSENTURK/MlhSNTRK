@@ -34,6 +34,20 @@ npm install
 npx expo start         # telefonda Expo Go ile QR kodu okutun
 ```
 
+## Tarayıcı önizlemesi
+
+Uygulamanın tüm ekranları, APK kurmadan tarayıcıda örnek veriyle denenebilir. Giriş ekranındaki
+"Önizleme modu" kartından Yönetici, Postabaşı ya da Personel seçilir. Önizleme gerçek veritabanına bağlanmaz.
+
+```bash
+cd app
+npm run web:demo      # saha-takip-onizleme.html (tek dosya, tarayıcıda açılır)
+npm run screenshots   # screenshots/ klasörüne her ekranın telefon boyutunda görüntüsü
+```
+
+GitHub'da her push'ta "Web önizleme" iş akışı aynı dosyayı ve ekran görüntülerini Actions sekmesinde
+çıktı olarak ekler. Android APK derlemesi bundan etkilenmez.
+
 ## Ekranlar
 
 | Ekran | Rol | İş |

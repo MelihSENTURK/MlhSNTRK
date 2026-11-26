@@ -107,7 +107,10 @@ export function Title({ children }: { children: ReactNode }) {
 }
 
 export function Section({ children }: { children: ReactNode }) {
-  return <Text style={styles.section}>{children}</Text>;
+  // textTransform Türkçe i/ı harflerini yanlış büyütür (KIŞI), bu yüzden tr yerel ayarıyla büyütülür
+  const up = (c: ReactNode): ReactNode =>
+    typeof c === 'string' ? c.toLocaleUpperCase('tr') : Array.isArray(c) ? c.map(up) : c;
+  return <Text style={styles.section}>{up(children)}</Text>;
 }
 
 export function Muted({ children }: { children: ReactNode }) {
@@ -197,7 +200,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   title: { fontSize: 22, fontWeight: '700', color: colors.text },
-  section: { fontSize: 14, fontWeight: '700', color: colors.muted, marginTop: 8, textTransform: 'uppercase' },
+  section: { fontSize: 14, fontWeight: '700', color: colors.muted, marginTop: 8 },
   muted: { fontSize: 14, color: colors.muted },
   body: { fontSize: 16, color: colors.text },
   label: { fontSize: 14, fontWeight: '600', color: colors.text },

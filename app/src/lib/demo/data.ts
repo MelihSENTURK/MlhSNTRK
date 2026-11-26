@@ -12,12 +12,12 @@ const day = (d: number, h = 8) => {
 
 export function seed(): Record<string, Row[]> {
   const personnel: Row[] = [
-    { id: 1, email: 'yonetici@demo.com', full_name: 'Melih Şentürk', department: 'Yönetim', title: null, role: 1, supervisor_id: null, shift: null, is_active: true },
-    { id: 2, email: 'postabasi@demo.com', full_name: 'Ahmet Yılmaz', department: 'Boya', title: 'Postabaşı', role: 2, supervisor_id: null, shift: 1, is_active: true },
-    { id: 3, email: 'personel@demo.com', full_name: 'Mehmet Kaya', department: 'Boya', title: 'Boyacı', role: 3, supervisor_id: 2, shift: 1, is_active: true },
-    { id: 4, email: 'ali@demo.com', full_name: 'Ali Demir', department: 'Boya', title: 'Rötuş', role: 3, supervisor_id: 2, shift: 1, is_active: true },
-    { id: 5, email: 'hasan@demo.com', full_name: 'Hasan Çelik', department: 'Kalite', title: null, role: 3, supervisor_id: 2, shift: 2, is_active: true },
-    { id: 6, email: 'veli@demo.com', full_name: 'Veli Aydın', department: 'Mekanik', title: null, role: 3, supervisor_id: 2, shift: 2, is_active: false },
+    { id: 1, annual_leave_days: 14, email: 'yonetici@demo.com', full_name: 'Melih Şentürk', department: 'Yönetim', title: null, role: 1, supervisor_id: null, shift: null, is_active: true },
+    { id: 2, annual_leave_days: 20, email: 'postabasi@demo.com', full_name: 'Ahmet Yılmaz', department: 'Boya', title: 'Postabaşı', role: 2, supervisor_id: null, shift: 1, is_active: true },
+    { id: 3, annual_leave_days: 14, email: 'personel@demo.com', full_name: 'Mehmet Kaya', department: 'Boya', title: 'Boyacı', role: 3, supervisor_id: 2, shift: 1, is_active: true },
+    { id: 4, annual_leave_days: 14, email: 'ali@demo.com', full_name: 'Ali Demir', department: 'Boya', title: 'Rötuş', role: 3, supervisor_id: 2, shift: 1, is_active: true },
+    { id: 5, annual_leave_days: 20, email: 'hasan@demo.com', full_name: 'Hasan Çelik', department: 'Kalite', title: null, role: 3, supervisor_id: 2, shift: 2, is_active: true },
+    { id: 6, annual_leave_days: 14, email: 'veli@demo.com', full_name: 'Veli Aydın', department: 'Mekanik', title: null, role: 3, supervisor_id: 2, shift: 2, is_active: false },
   ];
   const customers: Row[] = [
     { id: 1, name: 'GE', is_active: true },
@@ -108,6 +108,10 @@ export function seed(): Record<string, Row[]> {
     { id: 1, personnel_id: 3, project_step_id: active[0].id, started_at: ago(95), finished_at: null },
     { id: 2, personnel_id: 4, project_step_id: active[1].id, started_at: ago(40), finished_at: null },
     { id: 3, personnel_id: 3, project_step_id: project_steps[0].id, started_at: ago(900), finished_at: ago(700) },
+    { id: 4, personnel_id: 3, project_step_id: project_steps[1].id, started_at: ago(260), finished_at: ago(110) },
+    { id: 5, personnel_id: 4, project_step_id: project_steps[2].id, started_at: ago(330), finished_at: ago(60) },
+    { id: 6, personnel_id: 5, project_step_id: project_steps[3].id, started_at: ago(620), finished_at: ago(150) },
+    { id: 7, personnel_id: 2, project_step_id: project_steps[3].id, started_at: ago(180), finished_at: ago(140) },
   ];
   const material_categories: Row[] = ['Zımpara', 'Kişisel koruyucu', 'Maskeleme', 'Ekipman', 'Boya ve sarf'].map(
     (name, i) => ({ id: i + 1, name, sort_order: i + 1 }),
@@ -145,12 +149,19 @@ export function seed(): Record<string, Row[]> {
   });
   const material_requests: Row[] = [
     { id: 1, requester_id: 3, project_id: 1, material_id: 14, material_text: 'Tiner', quantity: 20, unit: 'lt', note: 'Arakat için', status: 'postabasi_bekliyor', reject_reason: null, created_at: ago(50) },
-    { id: 2, requester_id: 4, project_id: 2, material_id: 13, material_text: 'Tetik filtre', quantity: 5, unit: 'adet', note: null, status: 'yonetici_bekliyor', reject_reason: null, created_at: ago(300) },
+    { id: 2, requester_id: 4, project_id: 2, material_id: 13, material_text: 'Tetik filtre', quantity: 5, unit: 'adet', note: null, status: 'yonetici_bekliyor', foreman_id: 2, reject_reason: null, created_at: ago(300) },
     { id: 3, requester_id: 3, project_id: 1, material_id: 8, material_text: 'Maskeleme bandı', quantity: 10, unit: 'rulo', note: null, status: 'onaylandi', reject_reason: null, created_at: ago(2000) },
   ];
+  material_requests.push(
+    { id: 4, requester_id: 2, project_id: null, material_id: 10, material_text: 'El feneri', quantity: 2, unit: 'adet', note: null, status: 'yonetici_bekliyor', foreman_id: 2, reject_reason: null, created_at: ago(90) },
+    { id: 5, requester_id: 4, project_id: null, material_id: 12, material_text: 'Pistole tabanca', quantity: 1, unit: 'adet', note: null, status: 'onaylandi', foreman_id: 2, admin_at: ago(200), reject_reason: null, created_at: ago(1500) },
+  );
   const leave_requests: Row[] = [
     { id: 1, requester_id: 3, leave_type: 'Yıllık izin', start_at: day(7), end_at: day(9, 17), note: 'Aile ziyareti', status: 'postabasi_bekliyor', reject_reason: null, created_at: ago(120) },
-    { id: 2, requester_id: 5, leave_type: 'Saatlik izin', start_at: day(1, 14), end_at: day(1, 16), note: 'Hastane randevusu', status: 'yonetici_bekliyor', reject_reason: null, created_at: ago(600) },
+    { id: 2, requester_id: 5, leave_type: 'Saatlik izin', start_at: day(1, 14), end_at: day(1, 16), note: 'Hastane randevusu', status: 'yonetici_bekliyor', foreman_id: 2, reject_reason: null, created_at: ago(600) },
+    { id: 4, requester_id: 4, leave_type: 'Yıllık izin', start_at: day(3), end_at: day(6, 17), note: 'Memleket', status: 'yonetici_bekliyor', foreman_id: 2, reject_reason: null, created_at: ago(200) },
+    { id: 5, requester_id: 3, leave_type: 'Yıllık izin', start_at: day(-80), end_at: day(-76, 17), note: null, status: 'onaylandi', reject_reason: null, created_at: ago(130000) },
+    { id: 6, requester_id: 4, leave_type: 'Yıllık izin', start_at: day(-120), end_at: day(-109, 17), note: 'Yaz tatili', status: 'onaylandi', reject_reason: null, created_at: ago(180000) },
     { id: 3, requester_id: 3, leave_type: 'Mazeret izni', start_at: day(-15), end_at: day(-15, 17), note: null, status: 'reddedildi', reject_reason: 'Proje teslim haftası', created_at: ago(30000) },
   ];
   return {

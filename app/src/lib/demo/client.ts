@@ -1,6 +1,7 @@
 // Demo modu: Supabase istemcisinin uygulamada kullanılan kısmını bellekteki örnek veriyle taklit eder.
 // Yalnızca EXPO_PUBLIC_DEMO=1 ile derlenen tarayıcı önizlemesinde kullanılır.
 import { seed } from './data';
+import { leaveDays } from '../leave';
 
 type Row = Record<string, any>;
 type Result = { data: any; error: { message: string } | null; count?: number | null };
@@ -142,6 +143,14 @@ class Query implements PromiseLike<Result> {
     this.filters.push((r) => (r[c] ?? null) === v);
     return this;
   }
+  gte(c: string, v: any) {
+    this.filters.push((r) => r[c] != null && r[c] >= v);
+    return this;
+  }
+  lt(c: string, v: any) {
+    this.filters.push((r) => r[c] != null && r[c] < v);
+    return this;
+  }
   in(c: string, vs: any[]) {
     this.filters.push((r) => vs.includes(r[c]));
     return this;
@@ -176,7 +185,13 @@ class Query implements PromiseLike<Result> {
         }
         if (this.table === 'projects' && rows.some((r) => r.code === v.code))
           throw new Error('duplicate key value violates unique constraint');
-        const r = { id: nextId(this.table), created_at: nowIso(), ...defaults(this.table), ...v };
+        const r: Row = { id: nextId(this.table), created_at: nowIso(), ...defaults(this.table), ...v };
+        // Veritabanındaki tetikleyicinin karşılığı: postabaşı / yönetici talebi doğrudan yönetici onayına düşer
+        if (this.table === 'material_requests' || this.table === 'leave_requests') {
+          const role = db.personnel.find((p) => p.id === r.requester_id)?.role;
+          if (role === 1 || role === 2) Object.assign(r, { status: 'yonetici_bekliyor', foreman_id: r.requester_id, foreman_at: nowIso() });
+          else r.status = 'postabasi_bekliyor';
+        }
         rows.push(r);
         return r;
       });
@@ -270,8 +285,10 @@ function rpcRun(name: string, a: Row): any {
       const t = a.p_kind === 'malzeme' ? 'material_requests' : 'leave_requests';
       const r = db[t].find((x) => x.id === a.p_id);
       if (!r || !who) throw new Error('Talep yok');
-      if (r.status === 'postabasi_bekliyor' && who.role <= 2) r.status = a.p_approve ? 'yonetici_bekliyor' : 'reddedildi';
-      else if (r.status === 'yonetici_bekliyor' && who.role === 1) r.status = a.p_approve ? 'onaylandi' : 'reddedildi';
+      if (r.status === 'postabasi_bekliyor' && who.role <= 2)
+        Object.assign(r, { status: a.p_approve ? 'yonetici_bekliyor' : 'reddedildi', foreman_id: who.id, foreman_at: nowIso() });
+      else if (r.status === 'yonetici_bekliyor' && who.role === 1)
+        Object.assign(r, { status: a.p_approve ? 'onaylandi' : 'reddedildi', admin_id: who.id, admin_at: nowIso() });
       else throw new Error('Bu talebi onaylama yetkiniz yok');
       r.reject_reason = a.p_reason ?? null;
       return null;
@@ -318,6 +335,24 @@ function rpcRun(name: string, a: Row): any {
         })
         .sort((a, b) => a._s[0] - b._s[0] || a._s[1] - b._s[1])
         .map(({ _s, ...r }) => r);
+    }
+    case 'leave_balances': {
+      if (!who || who.role > 2) throw new Error('Yetkiniz yok');
+      const year = new Date().getFullYear();
+      return db.personnel
+        .filter((p) => a.p_ids.includes(p.id))
+        .map((p) => {
+          const mine = db.leave_requests.filter(
+            (l) => l.requester_id === p.id && l.leave_type === 'Yıllık izin' && new Date(l.start_at).getFullYear() === year,
+          );
+          const sum = (st: string[]) => mine.filter((l) => st.includes(l.status)).reduce((t, l) => t + leaveDays(l.start_at, l.end_at), 0);
+          return {
+            personnel_id: p.id,
+            entitled: p.annual_leave_days ?? 14,
+            used: sum(['onaylandi']),
+            pending: sum(['postabasi_bekliyor', 'yonetici_bekliyor']),
+          };
+        });
     }
     default:
       throw new Error(`Demo: ${name} fonksiyonu yok`);

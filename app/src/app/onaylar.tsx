@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { RequestCard, type AnyRequest } from '@/components/request-card';
-import { Button, Chip, Empty, ErrorText, Field, Loading, Muted, Screen } from '@/components/ui';
+import { Body, Button, Chip, Empty, ErrorText, Field, Loading, Muted, Screen, colors } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
+import { ANNUAL, fmtDays, leaveDays, loadBalances, remaining, type LeaveBalance } from '@/lib/leave';
 import { loadRequests } from '@/lib/requests';
 import { errorText, supabase } from '@/lib/supabase';
 import type { RequestStatus } from '@/lib/types';
@@ -15,7 +16,11 @@ export default function Onaylar() {
   const isAdmin = me?.role === 1;
   const [picked, setStage] = useState<RequestStatus | null>(null);
   const stage = picked ?? (isAdmin ? 'yonetici_bekliyor' : 'postabasi_bekliyor');
-  const { data, loading, error, reload } = useLoad(() => loadRequests({ status: stage }), [stage]);
+  const { data, loading, error, reload } = useLoad(async () => {
+    const list = await loadRequests({ status: stage });
+    const ids = [...new Set(list.filter((r) => r.kind === 'izin' && r.leave_type === ANNUAL).map((r) => r.requester_id))];
+    return { list, balances: await loadBalances(ids) };
+  }, [stage]);
 
   if (loading && !data) return <Loading />;
   return (
@@ -27,13 +32,15 @@ export default function Onaylar() {
         </View>
       )}
       <ErrorText>{error}</ErrorText>
-      {data?.length === 0 && <Empty>Onay bekleyen talep yok.</Empty>}
-      {data?.map((r) => <Decision key={`${r.kind}-${r.id}`} r={r} onDone={reload} />)}
+      {data?.list.length === 0 && <Empty>Onay bekleyen talep yok.</Empty>}
+      {data?.list.map((r) => (
+        <Decision key={`${r.kind}-${r.id}`} r={r} balance={data.balances.get(r.requester_id)} onDone={reload} />
+      ))}
     </Screen>
   );
 }
 
-function Decision({ r, onDone }: { r: AnyRequest; onDone: () => void }) {
+function Decision({ r, balance, onDone }: { r: AnyRequest; balance?: LeaveBalance; onDone: () => void }) {
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -56,6 +63,7 @@ function Decision({ r, onDone }: { r: AnyRequest; onDone: () => void }) {
 
   return (
     <RequestCard r={r} showName>
+      {r.kind === 'izin' && r.leave_type === ANNUAL && balance && <BalanceBox b={balance} days={leaveDays(r.start_at, r.end_at)} />}
       {rejecting ? (
         <View style={{ gap: 8 }}>
           <Field label="Red sebebi" value={reason} onChangeText={setReason} />
@@ -72,5 +80,28 @@ function Decision({ r, onDone }: { r: AnyRequest; onDone: () => void }) {
       )}
       {!!err && <Muted>{err}</Muted>}
     </RequestCard>
+  );
+}
+
+/** Yıllık izin onayında kritik bilgi: kalan bakiye ve onaylanırsa ne kalacağı. */
+function BalanceBox({ b, days }: { b: LeaveBalance; days: number }) {
+  const left = remaining(b);
+  const after = left - days;
+  const color = after < 0 ? colors.red : after <= 2 ? colors.amber : colors.green;
+  return (
+    <View style={{ borderWidth: 2, borderColor: color, backgroundColor: color + '14', borderRadius: 10, padding: 12, gap: 4 }}>
+      <Muted>KALAN YILLIK İZİN</Muted>
+      <Body bold>
+        <Text style={{ fontSize: 26, color }}>{fmtDays(left)}</Text>
+      </Body>
+      <Body>
+        Bu talep {fmtDays(days)} · Onaylanırsa kalan: <Text style={{ fontWeight: '800', color }}>{fmtDays(after)}</Text>
+      </Body>
+      <Muted>
+        Yıllık hak {fmtDays(b.entitled)} · kullanılan {fmtDays(b.used)}
+        {b.pending - days > 0 ? ` · başka bekleyen talep ${fmtDays(b.pending - days)}` : ''}
+      </Muted>
+      {after < 0 && <Body bold>Bakiye yetersiz: {fmtDays(-after)} fazla izin isteniyor.</Body>}
+    </View>
   );
 }

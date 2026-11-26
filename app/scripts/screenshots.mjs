@@ -21,7 +21,7 @@ const base = `http://localhost:${server.address().port}`;
 await mkdir(out, { recursive: true });
 
 const browser = await chromium.launch();
-const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'tr-TR' });
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'tr-TR', timezoneId: 'Europe/Istanbul' });
 const page = await ctx.newPage();
 page.on('dialog', (d) => d.accept());
 page.on('pageerror', (e) => console.error('HATA', page.url(), e.stack?.split('\n').slice(0,4).join(' | ')));
@@ -124,6 +124,10 @@ await click('Kişisel koruyucu');
 await shot('yonetici-malzeme-talebi');
 await go('/personel-duzenle?id=3');
 await shot('yonetici-personel-duzenle');
+await go('/personel-duzenle?id=3&sekme=izin');
+await shot('yonetici-personel-izin');
+await go('/vardiyalar');
+await shot('yonetici-vardiyalar');
 await go('/personel-duzenle');
 await shot('yonetici-personel-ekle');
 

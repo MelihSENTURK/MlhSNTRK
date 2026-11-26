@@ -176,7 +176,13 @@ class Query implements PromiseLike<Result> {
         }
         if (this.table === 'projects' && rows.some((r) => r.code === v.code))
           throw new Error('duplicate key value violates unique constraint');
-        const r = { id: nextId(this.table), created_at: nowIso(), ...defaults(this.table), ...v };
+        const r: Row = { id: nextId(this.table), created_at: nowIso(), ...defaults(this.table), ...v };
+        // Veritabanındaki tetikleyicinin karşılığı: postabaşı / yönetici talebi doğrudan yönetici onayına düşer
+        if (this.table === 'material_requests' || this.table === 'leave_requests') {
+          const role = db.personnel.find((p) => p.id === r.requester_id)?.role;
+          if (role === 1 || role === 2) Object.assign(r, { status: 'yonetici_bekliyor', foreman_id: r.requester_id, foreman_at: nowIso() });
+          else r.status = 'postabasi_bekliyor';
+        }
         rows.push(r);
         return r;
       });
@@ -270,8 +276,10 @@ function rpcRun(name: string, a: Row): any {
       const t = a.p_kind === 'malzeme' ? 'material_requests' : 'leave_requests';
       const r = db[t].find((x) => x.id === a.p_id);
       if (!r || !who) throw new Error('Talep yok');
-      if (r.status === 'postabasi_bekliyor' && who.role <= 2) r.status = a.p_approve ? 'yonetici_bekliyor' : 'reddedildi';
-      else if (r.status === 'yonetici_bekliyor' && who.role === 1) r.status = a.p_approve ? 'onaylandi' : 'reddedildi';
+      if (r.status === 'postabasi_bekliyor' && who.role <= 2)
+        Object.assign(r, { status: a.p_approve ? 'yonetici_bekliyor' : 'reddedildi', foreman_id: who.id, foreman_at: nowIso() });
+      else if (r.status === 'yonetici_bekliyor' && who.role === 1)
+        Object.assign(r, { status: a.p_approve ? 'onaylandi' : 'reddedildi', admin_id: who.id, admin_at: nowIso() });
       else throw new Error('Bu talebi onaylama yetkiniz yok');
       r.reject_reason = a.p_reason ?? null;
       return null;

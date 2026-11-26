@@ -76,6 +76,8 @@ export type MaterialRequest = {
   note: string | null;
   status: RequestStatus;
   reject_reason: string | null;
+  foreman_id?: number | null;
+  admin_at?: string | null;
   created_at: string;
   personnel?: { full_name: string } | null;
   projects?: { code: string } | null;
@@ -90,6 +92,8 @@ export type LeaveRequest = {
   note: string | null;
   status: RequestStatus;
   reject_reason: string | null;
+  foreman_id?: number | null;
+  admin_at?: string | null;
   created_at: string;
   personnel?: { full_name: string } | null;
 };

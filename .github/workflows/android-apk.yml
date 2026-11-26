@@ -13,6 +13,9 @@ concurrency:
   group: android-apk
   cancel-in-progress: true
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -29,7 +32,7 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
@@ -52,3 +55,14 @@ jobs:
           name: saha-takip-apk
           path: app/android/app/build/outputs/apk/release/*.apk
           retention-days: 30
+
+      - name: APK'yı sürüm (release) olarak yayınla (telefondan doğrudan indirilebilsin)
+        working-directory: app/android/app/build/outputs/apk/release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app-release.apk saha-takip.apk
+          gh release create "apk-${{ github.run_number }}" saha-takip.apk \
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" \
+            --title "Saha Takip test APK #${{ github.run_number }}" \
+            --notes "Telefona kurulum için test sürümü. Commit: ${{ github.sha }}" --latest

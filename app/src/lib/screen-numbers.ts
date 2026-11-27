@@ -17,4 +17,6 @@ export const SCREEN_NO: Record<string, number> = {
   personeller: 12,
   'personel-duzenle': 13,
   vardiyalar: 14,
+  ekibim: 15,
+  raporlar: 16,
 };

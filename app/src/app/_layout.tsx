@@ -46,6 +46,8 @@ export default function RootLayout() {
         <Stack.Screen name="malzeme-talebi" options={{ title: 'Malzeme Talebi' }} />
         <Stack.Screen name="izin-talebi" options={{ title: 'İzin Talebi' }} />
         <Stack.Screen name="onaylar" options={{ title: 'Onay Bekleyenler' }} />
+        <Stack.Screen name="ekibim" options={{ title: 'Ekibim' }} />
+        <Stack.Screen name="raporlar" options={{ title: 'Vardiya Raporları' }} />
       </Stack>
       <DialogHost />
     </AuthProvider>

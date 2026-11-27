@@ -13,7 +13,7 @@ import { must, useLoad } from '@/lib/use-load';
 type Product = { id: number; name: string };
 type Customer = { id: number; name: string };
 type Group = { id: number; name: string; is_default: boolean };
-type Template = { id: number; product_id: number; group_id: number; seq: number; name: string; coat_name: string; planned_minutes: number };
+type Template = { id: number; customer_id: number | null; product_id: number; group_id: number; seq: number; name: string; coat_name: string; planned_minutes: number };
 
 /** "GG.AA.YYYY" -> "YYYY-AA-GG" (boşsa null). */
 function parseDate(s: string): string | null | 'hata' {
@@ -45,7 +45,7 @@ export default function YeniProje() {
       must<Template[]>(
         supabase
           .from('step_templates')
-          .select('id, product_id, group_id, seq, name, coat_name, planned_minutes')
+          .select('id, customer_id, product_id, group_id, seq, name, coat_name, planned_minutes')
           .eq('is_active', true)
           .order('seq'),
       ),
@@ -57,17 +57,22 @@ export default function YeniProje() {
     if (!data) return [];
     const defaults = data.g.filter((g) => g.is_default).map((g) => g.id);
     return products.map((pid) => {
+      // Müşterinin bu ürün için kendi adımları varsa onlar, yoksa varsayılan adımlar
+      const own = customerId !== null && data.t.some((t) => t.customer_id === customerId && t.product_id === pid);
+      const cust = own ? customerId : null;
       const steps = data.t.filter(
-        (t) => t.product_id === pid && (defaults.includes(t.group_id) || groups.includes(t.group_id)),
+        (t) =>
+          t.customer_id === cust && t.product_id === pid && (defaults.includes(t.group_id) || groups.includes(t.group_id)),
       );
       return {
         id: pid,
         product: data.p.find((p) => p.id === pid)?.name ?? '',
         steps,
+        own,
         minutes: steps.reduce((a, s) => a + s.planned_minutes, 0),
       };
     });
-  }, [data, products, groups]);
+  }, [data, products, groups, customerId]);
 
   const toggle = (list: number[], set: (v: number[]) => void, id: number) =>
     set(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
@@ -187,12 +192,13 @@ export default function YeniProje() {
           <Body bold>
             {p.product}: {p.steps.length} adım · {formatMinutes(p.minutes)}
           </Body>
+          {customerId !== null && <Muted>{p.own ? 'Müşteriye özel adımlar ve süreler' : 'Varsayılan adımlar (müşteriye özel adım yok)'}</Muted>}
           <Muted>{p.steps.map((s) => s.name).join(' → ')}</Muted>
-          {!data.t.some((t) => t.product_id === p.id) && (
+          {!p.steps.length && (
             <Button
               title={`${p.product} için adım şablonu ekle`}
               kind="ghost"
-              onPress={() => router.push({ pathname: '/sablonlar', params: { urun: String(p.id) } })}
+              onPress={() => router.push({ pathname: '/sablonlar', params: { urun: String(p.id), ...(customerId !== null ? { musteri: String(customerId) } : {}) } })}
             />
           )}
         </Card>

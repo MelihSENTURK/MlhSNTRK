@@ -235,6 +235,8 @@ function defaults(table: string): Row {
   if (table === 'personnel') return { is_active: true, title: null };
   if (table === 'projects') return { status: 'acik' };
   if (table === 'customers' || table === 'products') return { is_active: true };
+  if (table === 'step_catalog') return { is_active: true, coat_no: 0, sort_order: 0 };
+  if (table === 'step_templates') return { is_active: true, customer_id: null, catalog_id: null };
   return {};
 }
 
@@ -295,9 +297,16 @@ function rpcRun(name: string, a: Row): any {
     }
     case 'create_project_steps': {
       const defs = db.step_groups.filter((g) => g.is_default).map((g) => g.id);
-      const tpl = db.step_templates.filter(
-        (t) => a.p_products.includes(t.product_id) && (defs.includes(t.group_id) || a.p_groups.includes(t.group_id)),
-      );
+      const cust = db.projects.find((x) => x.id === a.p_project)?.customer_id ?? null;
+      const tpl = db.step_templates.filter((t) => {
+        const own = db.step_templates.some((x) => x.is_active && x.customer_id === cust && x.product_id === t.product_id);
+        return (
+          t.is_active &&
+          (t.customer_id ?? null) === (own ? cust : null) &&
+          a.p_products.includes(t.product_id) &&
+          (defs.includes(t.group_id) || a.p_groups.includes(t.group_id))
+        );
+      });
       for (const t of tpl) {
         db.project_steps.push({
           id: nextId('project_steps'),

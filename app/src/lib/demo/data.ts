@@ -196,6 +196,7 @@ export function seed(): Record<string, Row[]> {
   ];
   material_requests.push(
     { id: 6, requester_id: 3, project_id: null, material_id: 4, material_text: 'Eldiven', quantity: 3, unit: 'çift', note: null, status: 'iptal', reject_reason: null, created_at: ago(70) },
+    { id: 7, requester_id: 3, project_id: 1, material_id: 14, material_text: 'Tiner', quantity: 10, unit: 'lt', note: null, status: 'onaylandi', admin_at: ago(4000), seen_at: ago(3900), reject_reason: null, created_at: ago(5000) },
   );
   material_requests.push(
     { id: 4, requester_id: 2, project_id: null, material_id: 10, material_text: 'El feneri', quantity: 2, unit: 'adet', note: null, status: 'yonetici_bekliyor', foreman_id: 2, reject_reason: null, created_at: ago(90) },

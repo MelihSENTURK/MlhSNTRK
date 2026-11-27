@@ -83,6 +83,11 @@ await go('/aktivitelerim');
 await shot('personel-aktivitelerim-isler');
 await click('Malzeme');
 await shot('personel-aktivitelerim-malzeme');
+await click('Tiner');
+await shot('personel-aktivitelerim-malzeme-tiner');
+await click('İzin');
+await click('Yıllık izin');
+await shot('personel-aktivitelerim-izin-yillik');
 
 // Postabaşı
 await loginAs('Postabaşı');

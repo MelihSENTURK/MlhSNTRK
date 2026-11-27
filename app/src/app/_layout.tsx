@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
+import { DialogHost } from '@/components/dialog-host';
 import { colors } from '@/components/ui';
 import { AuthProvider } from '@/lib/auth';
 
@@ -32,6 +33,7 @@ export default function RootLayout() {
         <Stack.Screen name="izin-talebi" options={{ title: 'İzin Talebi' }} />
         <Stack.Screen name="onaylar" options={{ title: 'Onay Bekleyenler' }} />
       </Stack>
+      <DialogHost />
     </AuthProvider>
   );
 }

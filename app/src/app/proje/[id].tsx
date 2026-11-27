@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { Badge, Body, Button, Card, Chip, Empty, ErrorText, Loading, Muted, Screen, Section, colors } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -16,6 +16,25 @@ const STATUS: Record<StepStatus, { label: string; color: string }> = {
   aktif: { label: 'Aktif', color: colors.green },
   bitti: { label: 'Bitti', color: colors.blue },
 };
+
+/** Plan farkı: plan - gerçekleşen. + = plandan erken (kazanç), − = plandan geç. */
+const stepDelta = (s: ProjectStep) =>
+  s.status === 'bitti' && s.started_at && s.finished_at ? s.planned_minutes - minutesSince(s.started_at, s.finished_at) : 0;
+const fmtDelta = (m: number) => (m === 0 ? '0 dk' : `${m > 0 ? '+' : '−'}${formatMinutes(Math.abs(Math.round(m)))}`);
+const deltaColor = (m: number) => (m > 0 ? colors.green : m < 0 ? colors.red : colors.muted);
+
+function Delta({ m, size = 14 }: { m: number; size?: number }) {
+  return <Text style={{ color: deltaColor(m), fontWeight: '800', fontSize: size }}>{fmtDelta(m)}</Text>;
+}
+
+/** Plan bitişe kalan süre: "12 gün 5 sa kaldı" / "2 gün 3 sa geçti" */
+function untilText(iso: string) {
+  const diff = new Date(iso).getTime() - Date.now();
+  const h = Math.floor(Math.abs(diff) / 3600000);
+  const d = Math.floor(h / 24);
+  const txt = d ? `${d} gün${h % 24 ? ` ${h % 24} sa` : ''}` : `${h} sa`;
+  return diff >= 0 ? `Plan bitişe ${txt} kaldı` : `Plan bitiş ${txt} geçti`;
+}
 
 type OpenLog = { project_step_id: number; started_at: string; personnel: { full_name: string } | null };
 
@@ -80,18 +99,41 @@ export default function ProjeDetay() {
   const products = [...new Set(data.steps.map((s) => s.products?.name ?? ''))];
   const shown = data.steps.filter((s) => !product || s.products?.name === product);
   const canEdit = me?.role === 1 || me?.role === 2;
+  const doneCount = data.steps.filter((s) => s.status === 'bitti').length;
+  const totalDelta = data.steps.reduce((a, s) => a + stepDelta(s), 0);
+  const remainingPlan = data.steps.filter((s) => s.status !== 'bitti').reduce((a, s) => a + s.planned_minutes, 0);
 
   return (
     <Screen refreshing={loading} onRefresh={reload}>
       <Stack.Screen options={{ title: data.project.code }} />
       <ErrorText>{error}</ErrorText>
-      <Card>
-        <Body bold>{data.project.code}</Body>
+      <Card style={{ gap: 4 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Body bold>{data.project.code}</Body>
+            <Muted>
+              {data.project.customers?.name ?? 'Müşteri yok'}
+              {data.project.marking ? ` · ${data.project.marking}` : ''}
+            </Muted>
+          </View>
+          {doneCount > 0 && (
+            <View style={{ alignItems: 'flex-end' }}>
+              <Delta m={totalDelta} size={18} />
+              <Muted>plana göre</Muted>
+            </View>
+          )}
+        </View>
+        {data.project.plan_finish && (
+          <>
+            <Muted>Plan bitiş: {formatDateTime(data.project.plan_finish).slice(0, 10)}</Muted>
+            <Text style={{ fontWeight: '700', color: new Date(data.project.plan_finish).getTime() < Date.now() ? colors.red : colors.text }}>
+              {untilText(data.project.plan_finish)}
+            </Text>
+          </>
+        )}
         <Muted>
-          {data.project.customers?.name ?? 'Müşteri yok'}
-          {data.project.marking ? ` · ${data.project.marking}` : ''}
+          {doneCount}/{data.steps.length} adım bitti · kalan işin planı {formatMinutes(remainingPlan)}
         </Muted>
-        {data.project.plan_finish && <Muted>Plan bitiş: {formatDateTime(data.project.plan_finish).slice(0, 10)}</Muted>}
       </Card>
 
       {products.length > 1 && (
@@ -108,7 +150,21 @@ export default function ProjeDetay() {
         .filter((p) => !product || p === product)
         .map((p) => (
           <View key={p} style={{ gap: 8 }}>
-            <Section>{p}</Section>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+              <Section>{p}</Section>
+              {(() => {
+                const ps = data.steps.filter((x) => x.products?.name === p);
+                const done = ps.filter((x) => x.status === 'bitti');
+                return done.length ? (
+                  <Text>
+                    <Muted>{done.length}/{ps.length} bitti · </Muted>
+                    <Delta m={done.reduce((a, x) => a + stepDelta(x), 0)} />
+                  </Text>
+                ) : (
+                  <Muted>0/{ps.length} bitti</Muted>
+                );
+              })()}
+            </View>
             {shown
               .filter((s) => s.products?.name === p)
               .map((s) => {
@@ -117,6 +173,19 @@ export default function ProjeDetay() {
                 const waitingFor = data.steps.find(
                   (x) => x.product_id === s.product_id && x.seq < s.seq && x.status !== 'bitti',
                 );
+                // Biten adım tek satır: ad · plan farkı · Bitti
+                if (s.status === 'bitti')
+                  return (
+                    <Card
+                      key={s.id}
+                      style={{ borderLeftWidth: 4, borderLeftColor: STATUS.bitti.color, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 }}>
+                      <View style={{ flex: 1 }}>
+                        <Body bold>{s.name}</Body>
+                      </View>
+                      <Delta m={stepDelta(s)} />
+                      <Badge label="Bitti" color={STATUS.bitti.color} />
+                    </Card>
+                  );
                 return (
                   <Card key={s.id} style={{ borderLeftWidth: 4, borderLeftColor: STATUS[s.status].color }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>

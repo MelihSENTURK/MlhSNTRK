@@ -91,6 +91,10 @@ await go('/onaylar');
 await shot('postabasi-onaylar');
 await go('/proje/1');
 await shot('postabasi-proje-adimlari');
+await go('/ekibim');
+await shot('postabasi-ekibim');
+await click('Mehmet Kaya');
+await shot('postabasi-ekibim-kisi-detay');
 
 // Yönetici
 await loginAs('Yönetici');
@@ -142,6 +146,13 @@ await go('/personel-duzenle?id=3&sekme=izin');
 await shot('yonetici-personel-izin');
 await go('/vardiyalar');
 await shot('yonetici-vardiyalar');
+await go('/raporlar');
+await shot('yonetici-vardiya-raporlari');
+await click('1. vardiya');
+await shot('yonetici-vardiya-raporu-kirilim');
+await go('/raporlar');
+await click('Ay');
+await shot('yonetici-vardiya-raporu-ay');
 await go('/personel-duzenle');
 await shot('yonetici-personel-ekle');
 await go('/proje/1');

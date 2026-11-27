@@ -18,6 +18,8 @@ export function seed(): Record<string, Row[]> {
     { id: 4, annual_leave_days: 14, email: 'ali@demo.com', full_name: 'Ali Demir', department: 'Boya', title: 'Rötuş', role: 3, supervisor_id: 2, shift: 1, is_active: true },
     { id: 5, annual_leave_days: 20, email: 'hasan@demo.com', full_name: 'Hasan Çelik', department: 'Kalite', title: null, role: 3, supervisor_id: 2, shift: 2, is_active: true },
     { id: 6, annual_leave_days: 14, email: 'veli@demo.com', full_name: 'Veli Aydın', department: 'Mekanik', title: null, role: 3, supervisor_id: 2, shift: 2, is_active: false },
+    { id: 7, annual_leave_days: 14, email: 'murat@demo.com', full_name: 'Murat Öz', department: 'Boya', title: 'Boyacı', role: 3, supervisor_id: 2, shift: 1, is_active: true },
+    { id: 8, annual_leave_days: 14, email: 'emre@demo.com', full_name: 'Emre Kara', department: 'Kumlama', title: null, role: 3, supervisor_id: 2, shift: 3, is_active: true },
   ];
   const customers: Row[] = [
     { id: 1, name: 'GE', is_active: true },
@@ -133,17 +135,25 @@ export function seed(): Record<string, Row[]> {
   addSteps(2, [1, 3], [5, 9], 1, 1);
   addSteps(3, [4], [9], 0, 0);
   const active = project_steps.filter((s) => s.status === 'aktif');
+  // Biten adımlarda verim örnekleri %70-%125 arası olsun diye süreler plana yakın
+  const k = project_steps.filter((s) => s.project_id === 1 && s.product_id === 2 && s.status === 'bitti');
+  const p2 = project_steps.find((s) => s.project_id === 2 && s.status === 'bitti')!;
   const work_logs: Row[] = [
     { id: 1, personnel_id: 3, project_step_id: active[0].id, started_at: ago(95), finished_at: null },
     { id: 2, personnel_id: 4, project_step_id: active[1].id, started_at: ago(40), finished_at: null },
     { id: 3, personnel_id: 3, project_step_id: project_steps[0].id, started_at: ago(900), finished_at: ago(700) },
-    { id: 4, personnel_id: 3, project_step_id: project_steps[1].id, started_at: ago(260), finished_at: ago(110) },
+    { id: 4, personnel_id: 3, project_step_id: project_steps[1].id, started_at: ago(260), finished_at: ago(225) },
     { id: 5, personnel_id: 4, project_step_id: project_steps[2].id, started_at: ago(330), finished_at: ago(60) },
-    { id: 6, personnel_id: 5, project_step_id: project_steps[3].id, started_at: ago(620), finished_at: ago(150) },
-    { id: 8, personnel_id: 3, project_step_id: project_steps[0].id, started_at: ago(1440 * 2 + 300), finished_at: ago(1440 * 2 + 120) },
-    { id: 9, personnel_id: 3, project_step_id: project_steps[1].id, started_at: ago(1440 * 2 + 100), finished_at: ago(1440 * 2 + 60) },
-    { id: 10, personnel_id: 3, project_step_id: project_steps[2].id, started_at: ago(1440 * 3 + 400), finished_at: ago(1440 * 3 + 150) },
+    { id: 6, personnel_id: 5, project_step_id: project_steps[3].id, started_at: ago(280), finished_at: ago(150) },
     { id: 7, personnel_id: 2, project_step_id: project_steps[3].id, started_at: ago(180), finished_at: ago(140) },
+    { id: 8, personnel_id: 3, project_step_id: k[0].id, started_at: ago(1440 * 2 + 300), finished_at: ago(1440 * 2 + 120) },
+    { id: 9, personnel_id: 3, project_step_id: k[1].id, started_at: ago(1440 * 2 + 100), finished_at: ago(1440 * 2 + 60) },
+    { id: 10, personnel_id: 3, project_step_id: k[2].id, started_at: ago(1440 * 3 + 400), finished_at: ago(1440 * 3 + 260) },
+    { id: 11, personnel_id: 7, project_step_id: p2.id, started_at: ago(520), finished_at: ago(340) },
+    { id: 12, personnel_id: 7, project_step_id: k[3].id, started_at: ago(330), finished_at: ago(250) },
+    { id: 13, personnel_id: 8, project_step_id: k[0].id, started_at: ago(760), finished_at: ago(700) },
+    { id: 14, personnel_id: 5, project_step_id: k[2].id, started_at: ago(1440 + 300), finished_at: ago(1440 + 150) },
+    { id: 15, personnel_id: 4, project_step_id: k[3].id, started_at: ago(1440 + 300), finished_at: ago(1440 + 200) },
   ];
   const material_categories: Row[] = ['Zımpara', 'Kişisel koruyucu', 'Maskeleme', 'Ekipman', 'Boya ve sarf'].map(
     (name, i) => ({ id: i + 1, name, sort_order: i + 1 }),

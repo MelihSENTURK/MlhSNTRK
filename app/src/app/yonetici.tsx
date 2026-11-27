@@ -18,7 +18,20 @@ export default function YoneticiHome() {
         <Button title="+ Yeni proje" kind="secondary" style={{ flex: 1 }} onPress={() => router.push('/yeni-proje')} />
         <Button title="Personel" kind="secondary" style={{ flex: 1 }} onPress={() => router.push('/personeller')} />
       </View>
-      <Button title="Vardiyalar ve günlük çalışma saatleri" kind="secondary" onPress={() => router.push('/vardiyalar')} />
+      <Button
+        title="Vardiyalar ve günlük çalışma saatleri"
+        kind="secondary"
+        onPress={() => router.push('/vardiyalar')}
+      />
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Button
+          title="Vardiya raporları"
+          kind="secondary"
+          style={{ flex: 1 }}
+          onPress={() => router.push('/raporlar')}
+        />
+        <Button title="Ekip raporu" kind="secondary" style={{ flex: 1 }} onPress={() => router.push('/ekibim')} />
+      </View>
       <Button title="Adım şablonları" kind="ghost" onPress={() => router.push('/sablonlar')} />
       {data && <ProjectsOverview data={data} />}
       <RequestMenu accountOnly />

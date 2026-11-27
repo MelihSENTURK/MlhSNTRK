@@ -78,7 +78,7 @@ function parseSel(s: string): Sel {
 }
 function fkFor(row: Row, embed: string): string {
   if (embed === 'personnel') return 'requester_id' in row ? 'requester_id' : 'personnel_id';
-  return { customers: 'customer_id', products: 'product_id', projects: 'project_id', project_steps: 'project_step_id' }[embed] ?? `${embed}_id`;
+  return { customers: 'customer_id', products: 'product_id', projects: 'project_id', project_steps: 'project_step_id', materials: 'material_id' }[embed] ?? `${embed}_id`;
 }
 function shape(row: Row, sel: Sel): Row {
   const out: Row = sel.star ? { ...row } : {};

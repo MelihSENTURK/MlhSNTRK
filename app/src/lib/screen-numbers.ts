@@ -1,0 +1,20 @@
+/**
+ * Her ekranın sabit numarası. Önizlemede başlığın soluna yazılır ("14 Yönetim" gibi);
+ * böylece geri bildirimde ekran numarayla söylenebilir. Ekran görüntüsü dosyaları da bu numarayla başlar.
+ */
+export const SCREEN_NO: Record<string, number> = {
+  giris: 1,
+  personel: 2,
+  'malzeme-talebi': 3,
+  'izin-talebi': 4,
+  aktivitelerim: 5,
+  formen: 6,
+  onaylar: 7,
+  'proje/[id]': 8,
+  yonetici: 9,
+  'yeni-proje': 10,
+  sablonlar: 11,
+  personeller: 12,
+  'personel-duzenle': 13,
+  vardiyalar: 14,
+};

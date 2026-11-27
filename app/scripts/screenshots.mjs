@@ -27,11 +27,13 @@ page.on('dialog', (d) => d.accept());
 page.on('pageerror', (e) => console.error('HATA', page.url(), e.stack?.split('\n').slice(0,4).join(' | ')));
 
 const settle = () => page.waitForTimeout(900);
-let n = 0;
+const seen = {};
 async function shot(name) {
   await settle();
-  n++;
-  const file = `${String(n).padStart(2, '0')}-${name}.png`;
+  // Dosya adı başlıktaki ekran numarasıyla başlar (giriş ekranı 1); aynı ekranın diğer halleri a, b, c...
+  const no = (await page.locator('[data-testid="ekran-no"]').last().textContent({ timeout: 500 }).catch(() => '1')).trim();
+  const k = (seen[no] = (seen[no] ?? -1) + 1);
+  const file = `${no.padStart(2, '0')}${k ? String.fromCharCode(96 + k) : ''}-${name}.png`;
   await page.screenshot({ path: join(out, file), fullPage: false });
   // Uzun sayfalar için tam boy da al
   const h = await page.evaluate(() => Math.max(...[...document.querySelectorAll('div')].map((d) => d.scrollHeight)));

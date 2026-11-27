@@ -1,22 +1,36 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { Text } from 'react-native';
 
 import { DialogHost } from '@/components/dialog-host';
 import { colors } from '@/components/ui';
 import { AuthProvider } from '@/lib/auth';
+import { SCREEN_NO } from '@/lib/screen-numbers';
+import { IS_DEMO } from '@/lib/supabase';
 
 export default function RootLayout() {
   return (
     <AuthProvider>
       <StatusBar style="light" />
       <Stack
-        screenOptions={{
+        screenOptions={({ route }) => ({
+          // Önizlemede başlığın soluna ekran numarası
+          ...(IS_DEMO && {
+            headerTitle: ({ children }: { children: string }) => (
+              <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 17 }} numberOfLines={1}>
+                <Text testID="ekran-no" style={{ opacity: 0.75 }}>
+                  {SCREEN_NO[route.name] ?? '?'}{' '}
+                </Text>
+                {children}
+              </Text>
+            ),
+          }),
           headerStyle: { backgroundColor: colors.primary },
           headerTintColor: '#FFFFFF',
           headerTitleStyle: { fontWeight: '700' },
           contentStyle: { backgroundColor: colors.bg },
           headerBackTitle: 'Geri',
-        }}>
+        })}>
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="giris" options={{ headerShown: false }} />
         <Stack.Screen name="personel" options={{ title: 'İşlerim', headerBackVisible: false }} />

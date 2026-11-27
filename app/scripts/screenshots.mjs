@@ -127,6 +127,8 @@ await click('Astar Rötuş');
 await shot('yonetici-sablon-adim-ekle');
 await go('/sablonlar?musteri=2');
 await shot('yonetici-sablon-musteri-bos');
+await click('Düzenle');
+await shot('yonetici-sablon-urun-duzenle');
 await go('/personeller');
 await shot('yonetici-personel-listesi');
 await go('/malzeme-talebi');

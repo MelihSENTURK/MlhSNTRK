@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { EditableChips } from '@/components/editable-chips';
 import { Body, Button, Card, Chip, Empty, ErrorText, Field, Loading, Muted, Screen, Section, colors } from '@/components/ui';
 import { confirm } from '@/lib/confirm';
 import { formatMinutes } from '@/lib/format';
@@ -166,6 +167,27 @@ export default function Sablonlar() {
     }
   }
 
+  // Ürün listesi: ekle (aynı ad pasifse yeniden açılır) ve listeden çıkar (pasife al, silinmez)
+  async function addProduct(name: string) {
+    const { data: row, error: e } = await supabase
+      .from('products')
+      .upsert({ name, is_active: true, sort_order: data!.p.length + 1 }, { onConflict: 'name' })
+      .select('id')
+      .single();
+    if (e) return errorText(e);
+    await reload();
+    setProductId((row as { id: number }).id);
+    resetAdd();
+    return null;
+  }
+  async function removeProduct(p: Named) {
+    const { error: e } = await supabase.from('products').update({ is_active: false }).eq('id', p.id);
+    if (e) return errorText(e);
+    if (productId === p.id) setProductId(null);
+    await reload();
+    return null;
+  }
+
   async function move(i: number, dir: -1 | 1) {
     const a = steps[i];
     const b = steps[i + dir];
@@ -237,22 +259,21 @@ export default function Sablonlar() {
       </View>
       <Muted>Kendi adımı olmayan müşterinin projelerinde Varsayılan adımlar ve süreler kullanılır.</Muted>
 
-      <Section>Ürün</Section>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {data.p.map((p) => (
-          <Chip
-            key={p.id}
-            label={`${p.name} (${forPair(customerId, p.id).length})`}
-            selected={productId === p.id}
-            onPress={() => {
-              setProductId(p.id);
-              resetAdd();
-              setEditing(null);
-              setErr('');
-            }}
-          />
-        ))}
-      </View>
+      <EditableChips
+        title="Ürün"
+        items={data.p}
+        selected={productId !== null ? [productId] : []}
+        labelOf={(p) => `${p.name} (${forPair(customerId, p.id).length})`}
+        onToggle={(id) => {
+          setProductId(id);
+          resetAdd();
+          setEditing(null);
+          setErr('');
+        }}
+        onAdd={addProduct}
+        onRemove={removeProduct}
+        addLabel="Yeni ürün adı"
+      />
 
       {product && (
         <>

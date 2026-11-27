@@ -117,10 +117,20 @@ export default function Sablonlar() {
       ?.planned_minutes;
 
   // Kopyalama kaynakları: aynı ürünün adımları olan diğer müşteriler (varsayılan dahil)
-  const sources: { key: CustomerKey; name: string; n: number }[] = [
-    { key: null, name: 'Varsayılan', n: defaults.length },
-    ...data.c.map((c) => ({ key: c.id as CustomerKey, name: c.name, n: forPair(c.id, productId).length })),
-  ].filter((s) => s.key !== customerId && s.n > 0);
+  type Source = { key: CustomerKey; pid: number; label: string; n: number };
+  const custLabel = (k: CustomerKey) => (k === null ? 'Varsayılan' : (data.c.find((c) => c.id === k)?.name ?? ''));
+  const sameProduct: Source[] = [null as CustomerKey, ...data.c.map((c) => c.id as CustomerKey)]
+    .filter((k) => k !== customerId)
+    .map((k) => ({ key: k, pid: productId ?? 0, label: custLabel(k), n: forPair(k, productId).length }))
+    .filter((x) => x.n > 0);
+  // Ürünün hiç adımı yoksa (yeni ürün): bu müşterinin ve Varsayılan'ın diğer ürünlerinden kopyala
+  const otherProducts: Source[] = [customerId, ...(customerId !== null ? [null] : [])].flatMap((k) =>
+    data.p
+      .filter((p) => p.id !== productId)
+      .map((p) => ({ key: k, pid: p.id, label: `${custLabel(k)} · ${p.name}`, n: forPair(k, p.id).length }))
+      .filter((x) => x.n > 0),
+  );
+  const sources = sameProduct.length ? sameProduct : otherProducts;
 
   async function addStep() {
     if (!picked || !productId) return;
@@ -167,6 +177,31 @@ export default function Sablonlar() {
     }
   }
 
+  function pickCustomer(id: CustomerKey) {
+    setCustomerId(id);
+    resetAdd();
+    setEditing(null);
+    setErr('');
+  }
+  async function addCustomer(name: string) {
+    const { data: row, error: e } = await supabase
+      .from('customers')
+      .upsert({ name, is_active: true }, { onConflict: 'name' })
+      .select('id')
+      .single();
+    if (e) return errorText(e);
+    await reload();
+    pickCustomer((row as { id: number }).id);
+    return null;
+  }
+  async function removeCustomer(c: Named) {
+    const { error: e } = await supabase.from('customers').update({ is_active: false }).eq('id', c.id);
+    if (e) return errorText(e);
+    if (customerId === c.id) pickCustomer(null);
+    await reload();
+    return null;
+  }
+
   // Ürün listesi: ekle (aynı ad pasifse yeniden açılır) ve listeden çıkar (pasife al, silinmez)
   async function addProduct(name: string) {
     const { data: row, error: e } = await supabase
@@ -211,11 +246,11 @@ export default function Sablonlar() {
     await run(() => supabase.from('step_templates').update({ is_active: false }).eq('id', t.id));
   }
 
-  async function copyFrom(src: { key: CustomerKey; name: string }) {
-    const list = forPair(src.key, productId);
+  async function copyFrom(src: Source) {
+    const list = forPair(src.key, src.pid);
     if (
       !(await confirm(
-        `${src.name} adımları kopyalansın mı?`,
+        `${src.label} adımları kopyalansın mı?`,
         `${list.length} adım, süreleriyle birlikte ${customerName} · ${product?.name} için eklenecek. Sonra süreleri değiştirebilirsiniz.`,
         'Kopyala',
       ))
@@ -241,22 +276,18 @@ export default function Sablonlar() {
   return (
     <Screen refreshing={loading} onRefresh={reload}>
       <ErrorText>{error}</ErrorText>
-      <Section>Müşteri</Section>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {[{ id: null as CustomerKey, name: 'Varsayılan' }, ...data.c].map((c) => (
-          <Chip
-            key={String(c.id)}
-            label={`${c.name} (${custCount(c.id)})`}
-            selected={customerId === c.id}
-            onPress={() => {
-              setCustomerId(c.id);
-              resetAdd();
-              setEditing(null);
-              setErr('');
-            }}
-          />
-        ))}
-      </View>
+      <EditableChips
+        title="Müşteri"
+        items={data.c}
+        selected={customerId !== null ? [customerId] : []}
+        labelOf={(c) => `${c.name} (${custCount(c.id)})`}
+        onToggle={pickCustomer}
+        onAdd={addCustomer}
+        onRemove={removeCustomer}
+        addLabel="Yeni müşteri adı"
+        searchable
+        leading={<Chip label={`Varsayılan (${custCount(null)})`} selected={customerId === null} onPress={() => pickCustomer(null)} />}
+      />
       <Muted>Kendi adımı olmayan müşterinin projelerinde Varsayılan adımlar ve süreler kullanılır.</Muted>
 
       <EditableChips
@@ -292,10 +323,14 @@ export default function Sablonlar() {
               </Body>
               {sources.length > 0 && (
                 <>
-                  <Muted>Adımları süreleriyle kopyala, sonra süreleri bu müşteriye göre değiştir:</Muted>
+                  <Muted>
+                    {sameProduct.length
+                      ? 'Adımları süreleriyle kopyala, sonra süreleri bu müşteriye göre değiştir:'
+                      : 'Bu ürünün hiç adımı yok. Benzer bir ürünün adımlarını süreleriyle kopyala, sonra değiştir:'}
+                  </Muted>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                     {sources.map((s) => (
-                      <Chip key={String(s.key)} label={`${s.name} (${s.n})`} onPress={() => copyFrom(s)} />
+                      <Chip key={`${s.key}-${s.pid}`} label={`${s.label} (${s.n})`} onPress={() => copyFrom(s)} />
                     ))}
                   </View>
                 </>

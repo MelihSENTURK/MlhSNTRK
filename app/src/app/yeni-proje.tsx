@@ -34,6 +34,7 @@ export default function YeniProje() {
   const [pType, setPType] = useState<'Kazan' | 'Çelik'>('Kazan');
   const [products, setProducts] = useState<number[]>([]);
   const [groups, setGroups] = useState<number[]>([]);
+  const [showAllProducts, setShowAllProducts] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
@@ -138,6 +139,14 @@ export default function YeniProje() {
 
   const total = preview.reduce((a, p) => a + p.steps.length, 0);
 
+  // Ürünler müşteriye göre: müşterinin adım şablonu olan ürünler; müşterinin hiç şablonu yoksa Varsayılan'ı olanlar.
+  const withSteps = (cust: number | null) => new Set(data.t.filter((t) => t.customer_id === cust).map((t) => t.product_id));
+  const own = customerId !== null ? withSteps(customerId) : new Set<number>();
+  const base = own.size ? own : withSteps(null);
+  const visibleProducts = showAllProducts ? data.p : data.p.filter((p) => base.has(p.id) || products.includes(p.id));
+  const hiddenCount = data.p.length - visibleProducts.length;
+  const customerName = data.c.find((c) => c.id === customerId)?.name;
+
   return (
     <Screen>
       <Field label="Proje kodu" value={code} onChangeText={setCode} placeholder="DS26-1200" autoCapitalize="characters" />
@@ -160,13 +169,27 @@ export default function YeniProje() {
 
       <EditableChips
         title="Ürünler"
-        items={data.p}
+        items={visibleProducts}
         selected={products}
         onToggle={(id) => toggle(products, setProducts, id)}
         onAdd={(n) => addRow('products', n, (id) => setProducts((l) => [...l, id]))}
         onRemove={(p) => removeRow('products', p.id)}
         addLabel="Yeni ürün adı"
       />
+      <Muted>
+        {own.size
+          ? `${customerName} için adım şablonu olan ürünler gösteriliyor.`
+          : customerName
+            ? `${customerName} için müşteriye özel şablon yok, Varsayılan ürünler gösteriliyor.`
+            : 'Önce müşteri seçin; ürünler müşterinin adım şablonlarına göre listelenir.'}
+      </Muted>
+      {(hiddenCount > 0 || showAllProducts) && (
+        <Button
+          title={showAllProducts ? 'Sadece müşterinin ürünlerini göster' : `Diğer ürünleri de göster (${hiddenCount})`}
+          kind="ghost"
+          onPress={() => setShowAllProducts(!showAllProducts)}
+        />
+      )}
 
       <Section>Adım grupları</Section>
       <Muted>Genel adımlar her projeye otomatik eklenir. Projede olan ek grupları seçin.</Muted>

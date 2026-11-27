@@ -20,6 +20,7 @@ export function EditableChips({
   addLabel,
   searchable,
   labelOf,
+  leading,
 }: {
   title: string;
   items: Item[];
@@ -31,6 +32,8 @@ export function EditableChips({
   searchable?: boolean;
   /** Seçim modunda çip yazısı (ör. adım sayısıyla); verilmezse ad. */
   labelOf?: (item: Item) => string;
+  /** Listenin başında gösterilecek sabit çip (ör. Varsayılan); çıkarılamaz. */
+  leading?: React.ReactNode;
 }) {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -85,6 +88,7 @@ export function EditableChips({
       )}
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {!editing && leading}
         {shown.map((i) =>
           editing ? (
             <Chip key={i.id} label={`${i.name}  ✕`} onPress={() => remove(i)} />

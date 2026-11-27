@@ -54,6 +54,8 @@ export function RequestMenu({ extra }: { extra?: { title: string; href: Href }[]
         <RequestList title="Onayladığım personel talepleri" items={pick(data?.team, 'izin')} myId={me?.id} onChange={reload} showName />
       )}
 
+      <Section>Geçmiş</Section>
+      <Button title="Aktivitelerim (işler, malzeme, izin)" kind="secondary" onPress={() => router.push('/aktivitelerim')} />
       {extra?.map((x) => (
         <Button key={x.title} title={x.title} kind="ghost" onPress={() => router.push(x.href)} />
       ))}

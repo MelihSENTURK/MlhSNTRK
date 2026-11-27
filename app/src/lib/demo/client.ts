@@ -353,6 +353,28 @@ function rpcRun(name: string, a: Row): any {
       else throw new Error('Talep bulunamadı');
       return null;
     }
+    case 'my_work_logs': {
+      if (!who) return [];
+      const from = a.p_from ?? new Date(Date.now() - 60 * 86400000).toISOString();
+      return db.work_logs
+        .filter((w) => w.personnel_id === who.id && w.started_at >= from)
+        .map((w) => {
+          const st = db.project_steps.find((x) => x.id === w.project_step_id);
+          const pr = db.projects.find((x) => x.id === st?.project_id);
+          return {
+            id: w.id,
+            started_at: w.started_at,
+            finished_at: w.finished_at,
+            project_code: pr?.code ?? null,
+            customer: db.customers.find((x) => x.id === pr?.customer_id)?.name ?? null,
+            product: db.products.find((x) => x.id === st?.product_id)?.name ?? null,
+            step: st?.name ?? null,
+            coat_name: st?.coat_name ?? null,
+            planned_minutes: st?.planned_minutes ?? 0,
+          };
+        })
+        .sort((x, y) => y.started_at.localeCompare(x.started_at));
+    }
     case 'leave_balances': {
       if (!who || who.role > 2) throw new Error('Yetkiniz yok');
       const year = new Date().getFullYear();

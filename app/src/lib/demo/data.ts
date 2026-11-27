@@ -111,6 +111,9 @@ export function seed(): Record<string, Row[]> {
     { id: 4, personnel_id: 3, project_step_id: project_steps[1].id, started_at: ago(260), finished_at: ago(110) },
     { id: 5, personnel_id: 4, project_step_id: project_steps[2].id, started_at: ago(330), finished_at: ago(60) },
     { id: 6, personnel_id: 5, project_step_id: project_steps[3].id, started_at: ago(620), finished_at: ago(150) },
+    { id: 8, personnel_id: 3, project_step_id: project_steps[0].id, started_at: ago(1440 * 2 + 300), finished_at: ago(1440 * 2 + 120) },
+    { id: 9, personnel_id: 3, project_step_id: project_steps[1].id, started_at: ago(1440 * 2 + 100), finished_at: ago(1440 * 2 + 60) },
+    { id: 10, personnel_id: 3, project_step_id: project_steps[2].id, started_at: ago(1440 * 3 + 400), finished_at: ago(1440 * 3 + 150) },
     { id: 7, personnel_id: 2, project_step_id: project_steps[3].id, started_at: ago(180), finished_at: ago(140) },
   ];
   const material_categories: Row[] = ['Zımpara', 'Kişisel koruyucu', 'Maskeleme', 'Ekipman', 'Boya ve sarf'].map(

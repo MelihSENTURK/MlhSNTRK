@@ -142,6 +142,9 @@ await go('/vardiyalar');
 await shot('yonetici-vardiyalar');
 await go('/personel-duzenle');
 await shot('yonetici-personel-ekle');
+await go('/proje/1');
+await click('Kazan');
+await shot('proje-adimlari-kazan-acik');
 
 await browser.close();
 server.close();

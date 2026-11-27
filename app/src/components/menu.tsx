@@ -19,11 +19,12 @@ const DECIDED = ['onaylandi', 'reddedildi'];
  * Her rolün ana ekranının altındaki talep ve çıkış menüsü. Her talep butonunun altında kişinin talepleri listelenir:
  * bekleyenler (postabaşı onaylamadıysa iptal edilebilir) ve sonuçlananlar (✓ ile okundu deyip ekrandan kaldırılır).
  */
-export function RequestMenu({ extra }: { extra?: { title: string; href: Href }[] }) {
+/** accountOnly: talep bölümleri olmadan sadece kişi bilgisi ve çıkış (yönetici ana ekranı). */
+export function RequestMenu({ extra, accountOnly }: { extra?: { title: string; href: Href }[]; accountOnly?: boolean }) {
   const { me, signOut } = useAuth();
   const isForeman = me?.role === 2;
   const { data, reload } = useLoad(async () => {
-    if (!me) return { mine: [], team: [] };
+    if (!me || accountOnly) return { mine: [], team: [] };
     const [mine, team] = await Promise.all([
       loadRequests({ requesterId: me.id }),
       isForeman ? loadRequests({ foremanId: me.id }) : Promise.resolve([]),
@@ -35,27 +36,31 @@ export function RequestMenu({ extra }: { extra?: { title: string; href: Href }[]
         (r) => r.status === 'yonetici_bekliyor' || (DECIDED.includes(r.status) && !!r.admin_at && !r.foreman_seen_at),
       ),
     };
-  }, [me?.id, isForeman]);
+  }, [me?.id, isForeman, accountOnly]);
   const pick = (list: AnyRequest[] | undefined, kind: AnyRequest['kind']) => (list ?? []).filter((r) => r.kind === kind);
 
   return (
     <View style={{ gap: 10 }}>
-      <Section>Malzeme</Section>
-      <Button title="Malzeme talebi oluştur" kind="secondary" onPress={() => router.push('/malzeme-talebi')} />
-      <RequestList title="Taleplerim" items={pick(data?.mine, 'malzeme')} myId={me?.id} onChange={reload} />
-      {isForeman && (
-        <RequestList title="Onayladığım personel talepleri" items={pick(data?.team, 'malzeme')} myId={me?.id} onChange={reload} showName />
-      )}
+      {!accountOnly && (
+        <>
+        <Section>Malzeme</Section>
+        <Button title="Malzeme talebi oluştur" kind="secondary" onPress={() => router.push('/malzeme-talebi')} />
+        <RequestList title="Taleplerim" items={pick(data?.mine, 'malzeme')} myId={me?.id} onChange={reload} />
+        {isForeman && (
+          <RequestList title="Onayladığım personel talepleri" items={pick(data?.team, 'malzeme')} myId={me?.id} onChange={reload} showName />
+        )}
 
-      <Section>İzin</Section>
-      <Button title="İzin talebi oluştur" kind="secondary" onPress={() => router.push('/izin-talebi')} />
-      <RequestList title="Taleplerim" items={pick(data?.mine, 'izin')} myId={me?.id} onChange={reload} />
-      {isForeman && (
-        <RequestList title="Onayladığım personel talepleri" items={pick(data?.team, 'izin')} myId={me?.id} onChange={reload} showName />
-      )}
+        <Section>İzin</Section>
+        <Button title="İzin talebi oluştur" kind="secondary" onPress={() => router.push('/izin-talebi')} />
+        <RequestList title="Taleplerim" items={pick(data?.mine, 'izin')} myId={me?.id} onChange={reload} />
+        {isForeman && (
+          <RequestList title="Onayladığım personel talepleri" items={pick(data?.team, 'izin')} myId={me?.id} onChange={reload} showName />
+        )}
 
-      <Section>Geçmiş</Section>
-      <Button title="Aktivitelerim (işler, malzeme, izin)" kind="secondary" onPress={() => router.push('/aktivitelerim')} />
+        <Section>Geçmiş</Section>
+        <Button title="Aktivitelerim (işler, malzeme, izin)" kind="secondary" onPress={() => router.push('/aktivitelerim')} />
+        </>
+      )}
       {extra?.map((x) => (
         <Button key={x.title} title={x.title} kind="ghost" onPress={() => router.push(x.href)} />
       ))}

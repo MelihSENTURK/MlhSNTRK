@@ -19,6 +19,8 @@ export type Overview = {
   projects: (Project & { total: number; active: number; done: number })[];
   working: OpenLog[];
   pending: number;
+  pendingMaterial: number;
+  pendingLeave: number;
 };
 
 /** Postabaşı ve yönetici ana ekranı için: açık projeler, şu an çalışanlar, onay bekleyen talep sayısı. */
@@ -48,6 +50,8 @@ export async function loadOverview(pendingStatus: 'postabasi_bekliyor' | 'yoneti
     }),
     working,
     pending: (m.count ?? 0) + (l.count ?? 0),
+    pendingMaterial: m.count ?? 0,
+    pendingLeave: l.count ?? 0,
   };
 }
 

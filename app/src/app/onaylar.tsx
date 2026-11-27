@@ -1,3 +1,4 @@
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
@@ -13,18 +14,20 @@ import { useLoad } from '@/lib/use-load';
 /** Postabaşı: ekibinden gelen talepler. Yönetici: postabaşının onayladıkları (+ isterse ilk aşamadakiler). */
 export default function Onaylar() {
   const { me } = useAuth();
+  const { tur } = useLocalSearchParams<{ tur?: 'malzeme' | 'izin' }>();
   const isAdmin = me?.role === 1;
   const [picked, setStage] = useState<RequestStatus | null>(null);
   const stage = picked ?? (isAdmin ? 'yonetici_bekliyor' : 'postabasi_bekliyor');
   const { data, loading, error, reload } = useLoad(async () => {
-    const list = await loadRequests({ status: stage });
+    const list = (await loadRequests({ status: stage })).filter((r) => !tur || r.kind === tur);
     const ids = [...new Set(list.filter((r) => r.kind === 'izin' && r.leave_type === ANNUAL).map((r) => r.requester_id))];
     return { list, balances: await loadBalances(ids) };
-  }, [stage]);
+  }, [stage, tur]);
 
   if (loading && !data) return <Loading />;
   return (
     <Screen refreshing={loading} onRefresh={reload}>
+      {!!tur && <Stack.Screen options={{ title: tur === 'malzeme' ? 'Malzeme Onayları' : 'İzin Onayları' }} />}
       {isAdmin && (
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Chip label="Bana gelenler" selected={stage === 'yonetici_bekliyor'} onPress={() => setStage('yonetici_bekliyor')} />

@@ -58,13 +58,14 @@ export type WorkLog = {
   project_steps?: ProjectStep | null;
 };
 
-export type RequestStatus = 'postabasi_bekliyor' | 'yonetici_bekliyor' | 'onaylandi' | 'reddedildi';
+export type RequestStatus = 'postabasi_bekliyor' | 'yonetici_bekliyor' | 'onaylandi' | 'reddedildi' | 'iptal';
 
 export const REQUEST_STATUS_TEXT: Record<RequestStatus, string> = {
   postabasi_bekliyor: 'Postabaşı onayı bekliyor',
   yonetici_bekliyor: 'Yönetici onayı bekliyor',
   onaylandi: 'Onaylandı',
   reddedildi: 'Reddedildi',
+  iptal: 'İptal edildi',
 };
 
 export type MaterialRequest = {
@@ -78,6 +79,8 @@ export type MaterialRequest = {
   status: RequestStatus;
   reject_reason: string | null;
   foreman_id?: number | null;
+  seen_at?: string | null;
+  foreman_seen_at?: string | null;
   admin_at?: string | null;
   created_at: string;
   personnel?: { full_name: string } | null;
@@ -94,6 +97,8 @@ export type LeaveRequest = {
   status: RequestStatus;
   reject_reason: string | null;
   foreman_id?: number | null;
+  seen_at?: string | null;
+  foreman_seen_at?: string | null;
   admin_at?: string | null;
   created_at: string;
   personnel?: { full_name: string } | null;

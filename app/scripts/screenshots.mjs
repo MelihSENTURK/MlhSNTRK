@@ -77,6 +77,10 @@ await page.getByPlaceholder('0').fill('5');
 await shot('personel-malzeme-urun-secili');
 await go('/izin-talebi');
 await shot('personel-izin-talebi');
+await go('/aktivitelerim');
+await shot('personel-aktivitelerim-isler');
+await click('Malzeme');
+await shot('personel-aktivitelerim-malzeme');
 
 // Postabaşı
 await loginAs('Postabaşı');

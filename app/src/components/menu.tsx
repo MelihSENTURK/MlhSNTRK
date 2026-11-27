@@ -1,31 +1,39 @@
 import { router, type Href } from 'expo-router';
-import { View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 
 import { useAuth } from '@/lib/auth';
+import { confirm, notify } from '@/lib/confirm';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { loadRequests } from '@/lib/requests';
+import { errorText, supabase } from '@/lib/supabase';
 import { REQUEST_STATUS_TEXT, ROLE_NAMES } from '@/lib/types';
 import { useLoad } from '@/lib/use-load';
 import type { AnyRequest } from './request-card';
 import { Badge, Body, Button, Card, Muted, Section, colors } from './ui';
 
-const ACTIVE = ['postabasi_bekliyor', 'yonetici_bekliyor'];
+const WAITING = ['postabasi_bekliyor', 'yonetici_bekliyor'];
+const DECIDED = ['onaylandi', 'reddedildi'];
 
-/** Her rolün ana ekranının altındaki talep ve çıkış menüsü. Her talep butonunun altında kişinin sonuçlanmamış talepleri listelenir. */
+/**
+ * Her rolün ana ekranının altındaki talep ve çıkış menüsü. Her talep butonunun altında kişinin talepleri listelenir:
+ * bekleyenler (postabaşı onaylamadıysa iptal edilebilir) ve sonuçlananlar (✓ ile okundu deyip ekrandan kaldırılır).
+ */
 export function RequestMenu({ extra }: { extra?: { title: string; href: Href }[] }) {
   const { me, signOut } = useAuth();
   const isForeman = me?.role === 2;
-  const { data } = useLoad(async () => {
+  const { data, reload } = useLoad(async () => {
     if (!me) return { mine: [], team: [] };
-    const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString();
     const [mine, team] = await Promise.all([
       loadRequests({ requesterId: me.id }),
       isForeman ? loadRequests({ foremanId: me.id }) : Promise.resolve([]),
     ]);
     return {
-      mine: mine.filter((r) => ACTIVE.includes(r.status)),
-      // Postabaşının onaylayıp yöneticiye gönderdiği talepler: yönetici kararı bekleyenler + son 7 günde sonuçlananlar
-      team: team.filter((r) => r.status === 'yonetici_bekliyor' || (r.admin_at ?? r.created_at) >= weekAgo),
+      mine: mine.filter((r) => WAITING.includes(r.status) || (DECIDED.includes(r.status) && !r.seen_at)),
+      // Postabaşının onaylayıp yöneticiye gönderdiği talepler: yönetici kararı bekleyenler + okundu denmemiş yönetici kararları
+      team: team.filter(
+        (r) => r.status === 'yonetici_bekliyor' || (DECIDED.includes(r.status) && !!r.admin_at && !r.foreman_seen_at),
+      ),
     };
   }, [me?.id, isForeman]);
   const pick = (list: AnyRequest[] | undefined, kind: AnyRequest['kind']) => (list ?? []).filter((r) => r.kind === kind);
@@ -34,14 +42,20 @@ export function RequestMenu({ extra }: { extra?: { title: string; href: Href }[]
     <View style={{ gap: 10 }}>
       <Section>Malzeme</Section>
       <Button title="Malzeme talebi oluştur" kind="secondary" onPress={() => router.push('/malzeme-talebi')} />
-      <ActiveList title="Onay bekleyen taleplerim" items={pick(data?.mine, 'malzeme')} />
-      {isForeman && <ActiveList title="Onayladığım personel talepleri" items={pick(data?.team, 'malzeme')} showName />}
+      <RequestList title="Taleplerim" items={pick(data?.mine, 'malzeme')} myId={me?.id} onChange={reload} />
+      {isForeman && (
+        <RequestList title="Onayladığım personel talepleri" items={pick(data?.team, 'malzeme')} myId={me?.id} onChange={reload} showName />
+      )}
 
       <Section>İzin</Section>
       <Button title="İzin talebi oluştur" kind="secondary" onPress={() => router.push('/izin-talebi')} />
-      <ActiveList title="Onay bekleyen taleplerim" items={pick(data?.mine, 'izin')} />
-      {isForeman && <ActiveList title="Onayladığım personel talepleri" items={pick(data?.team, 'izin')} showName />}
+      <RequestList title="Taleplerim" items={pick(data?.mine, 'izin')} myId={me?.id} onChange={reload} />
+      {isForeman && (
+        <RequestList title="Onayladığım personel talepleri" items={pick(data?.team, 'izin')} myId={me?.id} onChange={reload} showName />
+      )}
 
+      <Section>Geçmiş</Section>
+      <Button title="Aktivitelerim (işler, malzeme, izin)" kind="secondary" onPress={() => router.push('/aktivitelerim')} />
       {extra?.map((x) => (
         <Button key={x.title} title={x.title} kind="ghost" onPress={() => router.push(x.href)} />
       ))}
@@ -71,34 +85,118 @@ const STATUS_COLOR: Record<string, string> = {
   yonetici_bekliyor: colors.amber,
   onaylandi: colors.green,
   reddedildi: colors.red,
+  iptal: colors.muted,
 };
 
-function ActiveList({ title, items, showName }: { title: string; items: AnyRequest[]; showName?: boolean }) {
+function RequestList({
+  title,
+  items,
+  myId,
+  onChange,
+  showName,
+}: {
+  title: string;
+  items: AnyRequest[];
+  myId?: number;
+  onChange: () => void;
+  showName?: boolean;
+}) {
+  const [busy, setBusy] = useState<string | null>(null);
   if (!items.length) return null;
+
+  async function act(r: AnyRequest, fn: 'cancel_request' | 'dismiss_request') {
+    if (fn === 'cancel_request') {
+      const what = r.kind === 'malzeme' ? r.material_text : r.leave_type;
+      if (!(await confirm('Talep iptal edilsin mi?', `${what} talebiniz iptal edilecek.`, 'İptal et'))) return;
+    }
+    setBusy(`${r.kind}-${r.id}`);
+    const { error } = await supabase.rpc(fn, { p_kind: r.kind, p_id: r.id });
+    setBusy(null);
+    if (error) notify('Olmadı', errorText(error));
+    onChange();
+  }
+
   return (
     <Card style={{ gap: 10 }}>
       <Muted>
         {title} ({items.length})
       </Muted>
-      {items.map((r) => (
-        <View key={`${r.kind}-${r.id}`} style={{ gap: 2, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 8 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <Body bold>
-              {r.kind === 'malzeme' ? `${r.material_text} · ${r.quantity ?? ''} ${r.unit ?? ''}` : r.leave_type}
-            </Body>
-            <Badge label={REQUEST_STATUS_TEXT[r.status]} color={STATUS_COLOR[r.status]} />
+      {items.map((r) => {
+        const key = `${r.kind}-${r.id}`;
+        const mine = r.requester_id === myId;
+        const cancellable =
+          mine && (r.status === 'postabasi_bekliyor' || (r.status === 'yonetici_bekliyor' && r.foreman_id === r.requester_id));
+        const decided = DECIDED.includes(r.status);
+        return (
+          <View
+            key={key}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 8 }}>
+            <View style={{ flex: 1, gap: 3 }}>
+              <Body bold>{r.kind === 'malzeme' ? `${r.material_text} · ${r.quantity ?? ''} ${r.unit ?? ''}` : r.leave_type}</Body>
+              {showName && <Muted>{r.personnel?.full_name}</Muted>}
+              <View style={{ flexDirection: 'row' }}>
+                <Badge label={REQUEST_STATUS_TEXT[r.status]} color={STATUS_COLOR[r.status]} />
+              </View>
+              <Muted>
+                {r.kind === 'izin'
+                  ? r.leave_type === 'Saatlik izin'
+                    ? `${formatDateTime(r.start_at)} - ${formatDateTime(r.end_at).slice(11)}`
+                    : `${formatDate(r.start_at)} - ${formatDate(r.end_at)}`
+                  : `Talep: ${formatDateTime(r.created_at)}`}
+              </Muted>
+              {!!r.reject_reason && <Muted>Red sebebi: {r.reject_reason}</Muted>}
+            </View>
+            {cancellable && (
+              <ActionButton label="İptal" color={colors.red} busy={busy === key} onPress={() => act(r, 'cancel_request')} />
+            )}
+            {decided && (
+              <ActionButton
+                label="✓"
+                round
+                color={r.status === 'onaylandi' ? colors.green : colors.muted}
+                busy={busy === key}
+                onPress={() => act(r, 'dismiss_request')}
+              />
+            )}
           </View>
-          {showName && <Muted>{r.personnel?.full_name}</Muted>}
-          <Muted>
-            {r.kind === 'izin'
-              ? r.leave_type === 'Saatlik izin'
-                ? `${formatDateTime(r.start_at)} - ${formatDateTime(r.end_at).slice(11)}`
-                : `${formatDate(r.start_at)} - ${formatDate(r.end_at)}`
-              : `Talep: ${formatDateTime(r.created_at)}`}
-          </Muted>
-          {!!r.reject_reason && <Muted>Red sebebi: {r.reject_reason}</Muted>}
-        </View>
-      ))}
+        );
+      })}
+      {items.some((r) => DECIDED.includes(r.status)) && <Muted>Sonuçlanan talebi okuduktan sonra ✓ işaretine basın, listeden kalkar.</Muted>}
     </Card>
+  );
+}
+
+function ActionButton({
+  label,
+  color,
+  onPress,
+  busy,
+  round,
+}: {
+  label: string;
+  color: string;
+  onPress: () => void;
+  busy?: boolean;
+  round?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={busy}
+      accessibilityLabel={round ? 'Okudum' : label}
+      style={{
+        minWidth: 48,
+        height: 48,
+        paddingHorizontal: round ? 0 : 12,
+        borderRadius: 24,
+        borderWidth: 2,
+        borderColor: color,
+        backgroundColor: round ? color : 'transparent',
+        alignItems: 'center',
+        justifyContent: 'center',
+        opacity: busy ? 0.4 : 1,
+      }}>
+      <Text style={{ color: round ? '#fff' : color, fontWeight: '800', fontSize: round ? 22 : 15 }}>{label}</Text>
+    </Pressable>
   );
 }

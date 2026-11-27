@@ -9,6 +9,7 @@ const STATUS_COLOR: Record<RequestStatus, string> = {
   yonetici_bekliyor: colors.amber,
   onaylandi: colors.green,
   reddedildi: colors.red,
+  iptal: colors.muted,
 };
 
 export type AnyRequest =

@@ -24,6 +24,7 @@ export default function RootLayout() {
         <Stack.Screen name="proje/[id]" options={{ title: 'Proje Adımları' }} />
         <Stack.Screen name="yeni-proje" options={{ title: 'Yeni Proje' }} />
         <Stack.Screen name="personeller" options={{ title: 'Personel' }} />
+        <Stack.Screen name="aktivitelerim" options={{ title: 'Aktivitelerim' }} />
         <Stack.Screen name="vardiyalar" options={{ title: 'Vardiyalar' }} />
         <Stack.Screen name="sablonlar" options={{ title: 'Adım Şablonları' }} />
         <Stack.Screen name="personel-duzenle" options={{ title: 'Personel Bilgileri' }} />

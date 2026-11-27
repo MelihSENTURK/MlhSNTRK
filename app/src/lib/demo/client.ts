@@ -336,6 +336,45 @@ function rpcRun(name: string, a: Row): any {
         .sort((a, b) => a._s[0] - b._s[0] || a._s[1] - b._s[1])
         .map(({ _s, ...r }) => r);
     }
+    case 'cancel_request': {
+      const r = db[a.p_kind === 'malzeme' ? 'material_requests' : 'leave_requests'].find((x) => x.id === a.p_id);
+      const ok =
+        r && who && r.requester_id === who.id &&
+        (r.status === 'postabasi_bekliyor' || (r.status === 'yonetici_bekliyor' && r.foreman_id === r.requester_id));
+      if (!ok) throw new Error('Bu talep artık iptal edilemez');
+      Object.assign(r, { status: 'iptal', seen_at: nowIso() });
+      return null;
+    }
+    case 'dismiss_request': {
+      const r = db[a.p_kind === 'malzeme' ? 'material_requests' : 'leave_requests'].find((x) => x.id === a.p_id);
+      if (!r || !who || !['onaylandi', 'reddedildi'].includes(r.status)) throw new Error('Talep bulunamadı');
+      if (r.requester_id === who.id) r.seen_at = nowIso();
+      else if (r.foreman_id === who.id) r.foreman_seen_at = nowIso();
+      else throw new Error('Talep bulunamadı');
+      return null;
+    }
+    case 'my_work_logs': {
+      if (!who) return [];
+      const from = a.p_from ?? new Date(Date.now() - 60 * 86400000).toISOString();
+      return db.work_logs
+        .filter((w) => w.personnel_id === who.id && w.started_at >= from)
+        .map((w) => {
+          const st = db.project_steps.find((x) => x.id === w.project_step_id);
+          const pr = db.projects.find((x) => x.id === st?.project_id);
+          return {
+            id: w.id,
+            started_at: w.started_at,
+            finished_at: w.finished_at,
+            project_code: pr?.code ?? null,
+            customer: db.customers.find((x) => x.id === pr?.customer_id)?.name ?? null,
+            product: db.products.find((x) => x.id === st?.product_id)?.name ?? null,
+            step: st?.name ?? null,
+            coat_name: st?.coat_name ?? null,
+            planned_minutes: st?.planned_minutes ?? 0,
+          };
+        })
+        .sort((x, y) => y.started_at.localeCompare(x.started_at));
+    }
     case 'leave_balances': {
       if (!who || who.role > 2) throw new Error('Yetkiniz yok');
       const year = new Date().getFullYear();

@@ -18,6 +18,7 @@ import {
 } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { formatDate, formatDateTime, formatMinutes, minutesSince } from '@/lib/format';
+import { leaveDays } from '@/lib/leave';
 import { loadRequests } from '@/lib/requests';
 import { supabase } from '@/lib/supabase';
 import { must, useLoad } from '@/lib/use-load';
@@ -199,19 +200,6 @@ export default function Aktivitelerim() {
       )}
     </Screen>
   );
-}
-
-/** Başlangıç ve bitiş dahil gün sayısı, Pazar sayılmaz (veritabanındaki leave_days ile aynı) */
-function leaveDays(a: string, b: string) {
-  const d = new Date(a);
-  d.setHours(0, 0, 0, 0);
-  const end = new Date(b);
-  let n = 0;
-  while (d <= end) {
-    if (d.getDay() !== 0) n++;
-    d.setDate(d.getDate() + 1);
-  }
-  return n;
 }
 
 function Stat({ label, value }: { label: string; value: string }) {

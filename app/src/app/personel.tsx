@@ -16,11 +16,16 @@ export default function PersonelHome() {
   const { me } = useAuth();
   const [starting, setStarting] = useState<number | null>(null);
 
-  const { data, loading, error, reload } = useLoad(async () => {
-    if (!me) return null;
-    const [open, steps] = await Promise.all([loadOpenWork(me.id), loadActiveSteps()]);
-    return { open, steps };
-  }, [me?.id]);
+  // Postabaşı adımı bitirince açık iş kapanır; ekran açıkken 20 sn'de bir yenilenir ki bitmiş iş ekranda kalmasın
+  const { data, loading, error, reload } = useLoad(
+    async () => {
+      if (!me) return null;
+      const [open, steps] = await Promise.all([loadOpenWork(me.id), loadActiveSteps()]);
+      return { open, steps };
+    },
+    [me?.id],
+    20000,
+  );
 
   async function start(stepId: number) {
     setStarting(stepId);

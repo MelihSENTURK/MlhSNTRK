@@ -2,7 +2,20 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { RequestCard, type AnyRequest } from '@/components/request-card';
-import { Body, Card, Chip, Empty, ErrorText, Loading, Muted, Screen, Section, colors } from '@/components/ui';
+import {
+  Body,
+  Card,
+  Chip,
+  Empty,
+  ErrorText,
+  Loading,
+  Muted,
+  Screen,
+  Section,
+  GroupBody,
+  groupHeader,
+  colors,
+} from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { formatDate, formatDateTime, formatMinutes, minutesSince } from '@/lib/format';
 import { loadRequests } from '@/lib/requests';
@@ -148,7 +161,14 @@ export default function Aktivitelerim() {
             return (
               <View key={g.key} style={{ gap: 8 }}>
                 <Pressable onPress={() => toggle(g.key)} accessibilityRole="button">
-                  <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 }}>
+                  <Card
+                    style={{
+                      ...groupHeader,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 10,
+                      paddingVertical: 12,
+                    }}>
                     <View style={{ flex: 1, gap: 2 }}>
                       <Text style={{ fontWeight: '800', fontSize: 16, color: colors.text }}>{g.key}</Text>
                       <Muted>
@@ -165,7 +185,13 @@ export default function Aktivitelerim() {
                     <Text style={{ color: colors.muted, fontSize: 16 }}>{expanded ? '▾' : '▸'}</Text>
                   </Card>
                 </Pressable>
-                {expanded && g.items.map((r) => <RequestCard key={`${r.kind}-${r.id}`} r={r} />)}
+                {expanded && (
+                  <GroupBody>
+                    {g.items.map((r) => (
+                      <RequestCard key={`${r.kind}-${r.id}`} r={r} />
+                    ))}
+                  </GroupBody>
+                )}
               </View>
             );
           })}

@@ -2,7 +2,18 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { Eff, EffNote, PeriodBar, PersonCard, Tiles, mins } from '@/components/report-ui';
-import { Card, Empty, ErrorText, Loading, Muted, Screen, Section, colors } from '@/components/ui';
+import {
+  Card,
+  Empty,
+  ErrorText,
+  Loading,
+  Muted,
+  Screen,
+  Section,
+  GroupBody,
+  groupHeader,
+  colors,
+} from '@/components/ui';
 import { SHIFTS, loadReport, periodRange, shiftOf, sumStats, type PeriodKind, type PersonStats } from '@/lib/report';
 import { supabase } from '@/lib/supabase';
 import type { Personnel } from '@/lib/types';
@@ -84,7 +95,13 @@ export default function Raporlar() {
         return (
           <View key={k} style={{ gap: 8 }}>
             <Pressable onPress={() => toggle(k)} accessibilityRole="button">
-              <Card style={{ gap: 6, borderLeftWidth: 4, borderLeftColor: t.working ? colors.green : colors.blue }}>
+              <Card
+                style={{
+                  ...groupHeader,
+                  gap: 6,
+                  borderLeftWidth: 4,
+                  borderLeftColor: t.working ? colors.green : colors.blue,
+                }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Text style={{ flex: 1, fontWeight: '800', fontSize: 17, color: colors.text }}>{sh.label}</Text>
                   <Eff s={t} />
@@ -99,7 +116,7 @@ export default function Raporlar() {
               </Card>
             </Pressable>
             {expanded && (
-              <>
+              <GroupBody>
                 <Section>Projeye göre</Section>
                 {byProject(stats).map(([code, r]) => (
                   <Card key={code} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 }}>
@@ -115,7 +132,7 @@ export default function Raporlar() {
                 {list.map((p) => (
                   <PersonCard key={p.id} p={p} st={data?.stats.get(p.id)} bal={data?.balances.get(p.id)} />
                 ))}
-              </>
+              </GroupBody>
             )}
           </View>
         );

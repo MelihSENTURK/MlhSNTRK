@@ -3,7 +3,21 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { Delta, isLate, sumDelta, stepDelta, untilText } from '@/components/plan-delta';
-import { Badge, Body, Button, Card, Empty, ErrorText, Loading, Muted, Screen, Section, colors } from '@/components/ui';
+import {
+  Badge,
+  Body,
+  Button,
+  Card,
+  Empty,
+  ErrorText,
+  Loading,
+  Muted,
+  Screen,
+  Section,
+  GroupBody,
+  groupHeader,
+  colors,
+} from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { confirm, notify } from '@/lib/confirm';
 import { formatDateTime, formatMinutes, minutesSince } from '@/lib/format';
@@ -139,6 +153,7 @@ export default function ProjeDetay() {
             <Pressable onPress={() => toggle(p)} accessibilityRole="button">
               <Card
                 style={{
+                  ...groupHeader,
                   gap: 4,
                   borderLeftWidth: 4,
                   borderLeftColor: active.length
@@ -171,77 +186,80 @@ export default function ProjeDetay() {
                 )}
               </Card>
             </Pressable>
-            {expanded &&
-              ps.map((s) => {
-                const workers = data.logs.filter((l) => l.project_step_id === s.id);
-                // Aynı üründe önceki adımların hepsi bitmeden bu adım başlatılamaz
-                const waitingFor = data.steps.find(
-                  (x) => x.product_id === s.product_id && x.seq < s.seq && x.status !== 'bitti',
-                );
-                // Biten adım tek satır: ad · plan farkı · Bitti
-                if (s.status === 'bitti')
+            {expanded && (
+              <GroupBody>
+                {ps.map((s) => {
+                  const workers = data.logs.filter((l) => l.project_step_id === s.id);
+                  // Aynı üründe önceki adımların hepsi bitmeden bu adım başlatılamaz
+                  const waitingFor = data.steps.find(
+                    (x) => x.product_id === s.product_id && x.seq < s.seq && x.status !== 'bitti',
+                  );
+                  // Biten adım tek satır: ad · plan farkı · Bitti
+                  if (s.status === 'bitti')
+                    return (
+                      <Card
+                        key={s.id}
+                        style={{
+                          borderLeftWidth: 4,
+                          borderLeftColor: STATUS.bitti.color,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 8,
+                          paddingVertical: 8,
+                        }}>
+                        <View style={{ flex: 1 }}>
+                          <Body bold>{s.name}</Body>
+                        </View>
+                        <Delta m={stepDelta(s)} />
+                        <Badge label="Bitti" color={STATUS.bitti.color} />
+                      </Card>
+                    );
                   return (
-                    <Card
-                      key={s.id}
-                      style={{
-                        borderLeftWidth: 4,
-                        borderLeftColor: STATUS.bitti.color,
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 8,
-                        paddingVertical: 8,
-                      }}>
-                      <View style={{ flex: 1 }}>
-                        <Body bold>{s.name}</Body>
+                    <Card key={s.id} style={{ borderLeftWidth: 4, borderLeftColor: STATUS[s.status].color }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                        <View style={{ flex: 1, gap: 2 }}>
+                          <Body bold>{s.name}</Body>
+                          <Muted>
+                            {s.coat_name} · Plan {formatMinutes(s.planned_minutes)}
+                          </Muted>
+                          {s.started_at && (
+                            <Muted>
+                              Başladı {formatDateTime(s.started_at)}
+                              {s.finished_at
+                                ? ` · Bitti ${formatDateTime(s.finished_at)} (${formatMinutes(minutesSince(s.started_at, s.finished_at))})`
+                                : ''}
+                            </Muted>
+                          )}
+                          {workers.map((w, i) => (
+                            <Muted key={i}>● {w.personnel?.full_name} çalışıyor</Muted>
+                          ))}
+                        </View>
+                        <Badge label={STATUS[s.status].label} color={STATUS[s.status].color} />
                       </View>
-                      <Delta m={stepDelta(s)} />
-                      <Badge label="Bitti" color={STATUS.bitti.color} />
+                      {canEdit && s.status === 'bekliyor' && (
+                        <>
+                          <Button
+                            title="Başlat"
+                            disabled={!!waitingFor}
+                            loading={busy === s.id}
+                            onPress={() => setStatus(s, 'aktif')}
+                          />
+                          {waitingFor && <Muted>Önce "{waitingFor.name}" bitmeli</Muted>}
+                        </>
+                      )}
+                      {canEdit && s.status === 'aktif' && (
+                        <Button
+                          title="Bitir"
+                          kind="success"
+                          loading={busy === s.id}
+                          onPress={() => setStatus(s, 'bitti')}
+                        />
+                      )}
                     </Card>
                   );
-                return (
-                  <Card key={s.id} style={{ borderLeftWidth: 4, borderLeftColor: STATUS[s.status].color }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                      <View style={{ flex: 1, gap: 2 }}>
-                        <Body bold>{s.name}</Body>
-                        <Muted>
-                          {s.coat_name} · Plan {formatMinutes(s.planned_minutes)}
-                        </Muted>
-                        {s.started_at && (
-                          <Muted>
-                            Başladı {formatDateTime(s.started_at)}
-                            {s.finished_at
-                              ? ` · Bitti ${formatDateTime(s.finished_at)} (${formatMinutes(minutesSince(s.started_at, s.finished_at))})`
-                              : ''}
-                          </Muted>
-                        )}
-                        {workers.map((w, i) => (
-                          <Muted key={i}>● {w.personnel?.full_name} çalışıyor</Muted>
-                        ))}
-                      </View>
-                      <Badge label={STATUS[s.status].label} color={STATUS[s.status].color} />
-                    </View>
-                    {canEdit && s.status === 'bekliyor' && (
-                      <>
-                        <Button
-                          title="Başlat"
-                          disabled={!!waitingFor}
-                          loading={busy === s.id}
-                          onPress={() => setStatus(s, 'aktif')}
-                        />
-                        {waitingFor && <Muted>Önce "{waitingFor.name}" bitmeli</Muted>}
-                      </>
-                    )}
-                    {canEdit && s.status === 'aktif' && (
-                      <Button
-                        title="Bitir"
-                        kind="success"
-                        loading={busy === s.id}
-                        onPress={() => setStatus(s, 'bitti')}
-                      />
-                    )}
-                  </Card>
-                );
-              })}
+                })}
+              </GroupBody>
+            )}
           </View>
         );
       })}

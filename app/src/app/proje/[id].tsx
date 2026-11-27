@@ -1,8 +1,9 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
-import { Badge, Body, Button, Card, Chip, Empty, ErrorText, Loading, Muted, Screen, Section, colors } from '@/components/ui';
+import { Delta, isLate, sumDelta, stepDelta, untilText } from '@/components/plan-delta';
+import { Badge, Body, Button, Card, Empty, ErrorText, Loading, Muted, Screen, Section, colors } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { confirm, notify } from '@/lib/confirm';
 import { formatDateTime, formatMinutes, minutesSince } from '@/lib/format';
@@ -24,7 +25,7 @@ export default function ProjeDetay() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const projectId = Number(id);
   const { me } = useAuth();
-  const [product, setProduct] = useState<string | null>(null);
+  const [open, setOpen] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<number | null>(null);
 
   const { data, loading, error, reload } = useLoad(async () => {
@@ -38,7 +39,10 @@ export default function ProjeDetay() {
       supabase
         .from('work_logs')
         .select('project_step_id, started_at, personnel(full_name)')
-        .in('project_step_id', steps.map((s) => s.id))
+        .in(
+          'project_step_id',
+          steps.map((s) => s.id),
+        )
         .is('finished_at', null),
     );
     return { project, steps, logs };
@@ -68,7 +72,8 @@ export default function ProjeDetay() {
   }
 
   async function completeProject() {
-    if (!(await confirm('Projeyi tamamla', `${data?.project.code} tamamlandı olarak işaretlensin mi?`, 'Tamamla'))) return;
+    if (!(await confirm('Projeyi tamamla', `${data?.project.code} tamamlandı olarak işaretlensin mi?`, 'Tamamla')))
+      return;
     const { error: e } = await supabase.from('projects').update({ status: 'tamamlandi' }).eq('id', projectId);
     if (e) notify('Hata', errorText(e));
     else reload();
@@ -78,45 +83,121 @@ export default function ProjeDetay() {
   if (!data) return <ErrorText>{error}</ErrorText>;
 
   const products = [...new Set(data.steps.map((s) => s.products?.name ?? ''))];
-  const shown = data.steps.filter((s) => !product || s.products?.name === product);
+  const toggle = (p: string) =>
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(p)) next.delete(p);
+      else next.add(p);
+      return next;
+    });
   const canEdit = me?.role === 1 || me?.role === 2;
+  const doneCount = data.steps.filter((s) => s.status === 'bitti').length;
+  const totalDelta = sumDelta(data.steps);
+  const remainingPlan = data.steps.filter((s) => s.status !== 'bitti').reduce((a, s) => a + s.planned_minutes, 0);
 
   return (
     <Screen refreshing={loading} onRefresh={reload}>
       <Stack.Screen options={{ title: data.project.code }} />
       <ErrorText>{error}</ErrorText>
-      <Card>
-        <Body bold>{data.project.code}</Body>
+      <Card style={{ gap: 4 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Body bold>{data.project.code}</Body>
+            <Muted>
+              {data.project.customers?.name ?? 'Müşteri yok'}
+              {data.project.marking ? ` · ${data.project.marking}` : ''}
+            </Muted>
+          </View>
+          {doneCount > 0 && (
+            <View style={{ alignItems: 'flex-end' }}>
+              <Delta m={totalDelta} size={18} />
+              <Muted>plana göre</Muted>
+            </View>
+          )}
+        </View>
+        {data.project.plan_finish && (
+          <>
+            <Muted>Plan bitiş: {formatDateTime(data.project.plan_finish).slice(0, 10)}</Muted>
+            <Text style={{ fontWeight: '700', color: isLate(data.project.plan_finish) ? colors.red : colors.text }}>
+              Plan bitişe {untilText(data.project.plan_finish)}
+            </Text>
+          </>
+        )}
         <Muted>
-          {data.project.customers?.name ?? 'Müşteri yok'}
-          {data.project.marking ? ` · ${data.project.marking}` : ''}
+          {doneCount}/{data.steps.length} adım bitti · kalan işin planı {formatMinutes(remainingPlan)}
         </Muted>
-        {data.project.plan_finish && <Muted>Plan bitiş: {formatDateTime(data.project.plan_finish).slice(0, 10)}</Muted>}
       </Card>
 
-      {products.length > 1 && (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          <Chip label="Tümü" selected={!product} onPress={() => setProduct(null)} />
-          {products.map((p) => (
-            <Chip key={p} label={p} selected={product === p} onPress={() => setProduct(p)} />
-          ))}
-        </View>
-      )}
-
-      {shown.length === 0 && <Empty>Bu projede adım yok.</Empty>}
-      {products
-        .filter((p) => !product || p === product)
-        .map((p) => (
+      {data.steps.length === 0 && <Empty>Bu projede adım yok.</Empty>}
+      {products.map((p) => {
+        const ps = data.steps.filter((x) => x.products?.name === p);
+        const done = ps.filter((x) => x.status === 'bitti');
+        const active = ps.filter((x) => x.status === 'aktif');
+        const expanded = open.has(p) || products.length === 1;
+        return (
           <View key={p} style={{ gap: 8 }}>
-            <Section>{p}</Section>
-            {shown
-              .filter((s) => s.products?.name === p)
-              .map((s) => {
+            <Pressable onPress={() => toggle(p)} accessibilityRole="button">
+              <Card
+                style={{
+                  gap: 4,
+                  borderLeftWidth: 4,
+                  borderLeftColor: active.length
+                    ? colors.green
+                    : done.length === ps.length
+                      ? colors.blue
+                      : colors.muted,
+                }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Text style={{ fontWeight: '800', fontSize: 16, color: colors.text, flex: 1 }}>{p}</Text>
+                  <Muted>
+                    {done.length}/{ps.length} bitti
+                  </Muted>
+                  {done.length > 0 && <Delta m={sumDelta(done)} />}
+                  <Text style={{ color: colors.muted, fontSize: 16, width: 16, textAlign: 'center' }}>
+                    {expanded ? '▾' : '▸'}
+                  </Text>
+                </View>
+                {active.map((s) => {
+                  const names = data.logs.filter((l) => l.project_step_id === s.id).map((l) => l.personnel?.full_name);
+                  return (
+                    <Text key={s.id} style={{ color: colors.green, fontWeight: '600' }}>
+                      ● Aktif: {s.name}
+                      {names.length ? ` (${names.join(', ')})` : ''}
+                    </Text>
+                  );
+                })}
+                {!active.length && done.length < ps.length && (
+                  <Muted>Sıradaki: {ps.find((x) => x.status === 'bekliyor')?.name}</Muted>
+                )}
+              </Card>
+            </Pressable>
+            {expanded &&
+              ps.map((s) => {
                 const workers = data.logs.filter((l) => l.project_step_id === s.id);
                 // Aynı üründe önceki adımların hepsi bitmeden bu adım başlatılamaz
                 const waitingFor = data.steps.find(
                   (x) => x.product_id === s.product_id && x.seq < s.seq && x.status !== 'bitti',
                 );
+                // Biten adım tek satır: ad · plan farkı · Bitti
+                if (s.status === 'bitti')
+                  return (
+                    <Card
+                      key={s.id}
+                      style={{
+                        borderLeftWidth: 4,
+                        borderLeftColor: STATUS.bitti.color,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 8,
+                        paddingVertical: 8,
+                      }}>
+                      <View style={{ flex: 1 }}>
+                        <Body bold>{s.name}</Body>
+                      </View>
+                      <Delta m={stepDelta(s)} />
+                      <Badge label="Bitti" color={STATUS.bitti.color} />
+                    </Card>
+                  );
                 return (
                   <Card key={s.id} style={{ borderLeftWidth: 4, borderLeftColor: STATUS[s.status].color }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -151,13 +232,19 @@ export default function ProjeDetay() {
                       </>
                     )}
                     {canEdit && s.status === 'aktif' && (
-                      <Button title="Bitir" kind="success" loading={busy === s.id} onPress={() => setStatus(s, 'bitti')} />
+                      <Button
+                        title="Bitir"
+                        kind="success"
+                        loading={busy === s.id}
+                        onPress={() => setStatus(s, 'bitti')}
+                      />
                     )}
                   </Card>
                 );
               })}
           </View>
-        ))}
+        );
+      })}
 
       {me?.role === 1 && data.project.status === 'acik' && (
         <Button title="Projeyi tamamlandı olarak işaretle" kind="ghost" onPress={completeProject} />

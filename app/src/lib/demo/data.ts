@@ -55,11 +55,23 @@ export function seed(): Record<string, Row[]> {
     [9, 'Sonkat', 'Sonkat Boya', 150],
     [1, 'Final', 'Kalınlık Ölçümü', 30],
   ];
+  const step_catalog: Row[] = recipe.map(([group_id, coat_name, name], i) => ({
+    id: i + 1,
+    coat_no: i + 1,
+    coat_name,
+    name,
+    group_id,
+    sort_order: (i + 1) * 10,
+    is_active: true,
+  }));
+  step_catalog.push({ id: 100, coat_no: 5, coat_name: 'Astar', name: 'Astar Rötuş', group_id: 1, sort_order: 65, is_active: true });
   const step_templates: Row[] = [];
   for (const p of products) {
     recipe.forEach(([group_id, coat_name, name, planned_minutes], i) => {
       step_templates.push({
         id: step_templates.length + 1,
+        customer_id: null,
+        catalog_id: i + 1,
         product_id: p.id,
         group_id,
         coat_name,
@@ -71,6 +83,23 @@ export function seed(): Record<string, Row[]> {
       });
     });
   }
+  // GE (müşteri 1) Kazan için kendi adımları ve süreleri
+  recipe.forEach(([group_id, coat_name, name, planned_minutes], i) => {
+    if (group_id === 3) return;
+    step_templates.push({
+      id: step_templates.length + 1,
+      customer_id: 1,
+      catalog_id: i + 1,
+      product_id: 1,
+      group_id,
+      coat_name,
+      coat_no: i + 1,
+      seq: (i + 1) * 10,
+      name,
+      planned_minutes: Math.round(planned_minutes * 1.25),
+      is_active: true,
+    });
+  });
   const projects: Row[] = [
     { id: 1, code: 'DS26-1110', customer_id: 1, marking: 'P0368/02', p_type: 'Kazan', plan_start: day(-10), plan_finish: day(12), status: 'acik' },
     { id: 2, code: 'DS26-1124', customer_id: 2, marking: 'T-4471', p_type: 'Kazan', plan_start: day(-4), plan_finish: day(20), status: 'acik' },
@@ -80,7 +109,7 @@ export function seed(): Record<string, Row[]> {
   const project_steps: Row[] = [];
   const addSteps = (project_id: number, productIds: number[], groups: number[], doneCount: number, activeCount: number) => {
     for (const pid of productIds) {
-      const tpl = step_templates.filter((t) => t.product_id === pid && (t.group_id === 1 || groups.includes(t.group_id)));
+      const tpl = step_templates.filter((t) => t.product_id === pid && t.customer_id === null && (t.group_id === 1 || groups.includes(t.group_id)));
       tpl.forEach((t, i) => {
         const status = i < doneCount ? 'bitti' : i < doneCount + activeCount ? 'aktif' : 'bekliyor';
         project_steps.push({
@@ -156,6 +185,9 @@ export function seed(): Record<string, Row[]> {
     { id: 3, requester_id: 3, project_id: 1, material_id: 8, material_text: 'Maskeleme bandı', quantity: 10, unit: 'rulo', note: null, status: 'onaylandi', admin_at: ago(600), reject_reason: null, created_at: ago(2000) },
   ];
   material_requests.push(
+    { id: 6, requester_id: 3, project_id: null, material_id: 4, material_text: 'Eldiven', quantity: 3, unit: 'çift', note: null, status: 'iptal', reject_reason: null, created_at: ago(70) },
+  );
+  material_requests.push(
     { id: 4, requester_id: 2, project_id: null, material_id: 10, material_text: 'El feneri', quantity: 2, unit: 'adet', note: null, status: 'yonetici_bekliyor', foreman_id: 2, reject_reason: null, created_at: ago(90) },
     { id: 5, requester_id: 4, project_id: null, material_id: 12, material_text: 'Pistole tabanca', quantity: 1, unit: 'adet', note: null, status: 'onaylandi', foreman_id: 2, admin_at: ago(200), reject_reason: null, created_at: ago(1500) },
   );
@@ -172,6 +204,7 @@ export function seed(): Record<string, Row[]> {
     customers,
     products,
     step_groups,
+    step_catalog,
     step_templates,
     projects,
     project_steps,

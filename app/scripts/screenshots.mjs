@@ -27,11 +27,13 @@ page.on('dialog', (d) => d.accept());
 page.on('pageerror', (e) => console.error('HATA', page.url(), e.stack?.split('\n').slice(0,4).join(' | ')));
 
 const settle = () => page.waitForTimeout(900);
-let n = 0;
+const seen = {};
 async function shot(name) {
   await settle();
-  n++;
-  const file = `${String(n).padStart(2, '0')}-${name}.png`;
+  // Dosya adı başlıktaki ekran numarasıyla başlar (giriş ekranı 1); aynı ekranın diğer halleri a, b, c...
+  const no = (await page.locator('[data-testid="ekran-no"]').last().textContent({ timeout: 500 }).catch(() => '1')).trim();
+  const k = (seen[no] = (seen[no] ?? -1) + 1);
+  const file = `${no.padStart(2, '0')}${k ? String.fromCharCode(96 + k) : ''}-${name}.png`;
   await page.screenshot({ path: join(out, file), fullPage: false });
   // Uzun sayfalar için tam boy da al
   const h = await page.evaluate(() => Math.max(...[...document.querySelectorAll('div')].map((d) => d.scrollHeight)));
@@ -119,10 +121,16 @@ await page.waitForTimeout(800);
 await shot('yonetici-yeni-proje-yeni-urun');
 await click('Depo için adım şablonu ekle');
 await shot('yonetici-sablon-bos-urun');
-await go('/sablonlar');
-await shot('yonetici-sablonlar');
+await go('/sablonlar?musteri=1');
+await shot('yonetici-sablonlar-musteri');
 await click('+ Adım ekle');
+await click('Astar');
+await click('Astar Rötuş');
 await shot('yonetici-sablon-adim-ekle');
+await go('/sablonlar?musteri=2');
+await shot('yonetici-sablon-musteri-bos');
+await click('Düzenle');
+await shot('yonetici-sablon-urun-duzenle');
 await go('/personeller');
 await shot('yonetici-personel-listesi');
 await go('/malzeme-talebi');
@@ -136,6 +144,9 @@ await go('/vardiyalar');
 await shot('yonetici-vardiyalar');
 await go('/personel-duzenle');
 await shot('yonetici-personel-ekle');
+await go('/proje/1');
+await click('Kazan');
+await shot('proje-adimlari-kazan-acik');
 
 await browser.close();
 server.close();

@@ -13,7 +13,7 @@ import type { AnyRequest } from './request-card';
 import { Badge, Body, Button, Card, Muted, Section, colors } from './ui';
 
 const WAITING = ['postabasi_bekliyor', 'yonetici_bekliyor'];
-const DECIDED = ['onaylandi', 'reddedildi'];
+const DECIDED = ['onaylandi', 'reddedildi', 'iptal'];
 
 /**
  * Her rolün ana ekranının altındaki talep ve çıkış menüsü. Her talep butonunun altında kişinin talepleri listelenir:
@@ -33,7 +33,7 @@ export function RequestMenu({ extra, accountOnly }: { extra?: { title: string; h
       mine: mine.filter((r) => WAITING.includes(r.status) || (DECIDED.includes(r.status) && !r.seen_at)),
       // Postabaşının onaylayıp yöneticiye gönderdiği talepler: yönetici kararı bekleyenler + okundu denmemiş yönetici kararları
       team: team.filter(
-        (r) => r.status === 'yonetici_bekliyor' || (DECIDED.includes(r.status) && !!r.admin_at && !r.foreman_seen_at),
+        (r) => r.status === 'yonetici_bekliyor' || (['onaylandi', 'reddedildi'].includes(r.status) && !!r.admin_at && !r.foreman_seen_at),
       ),
     };
   }, [me?.id, isForeman, accountOnly]);
@@ -158,7 +158,7 @@ function RequestList({
               <ActionButton
                 label="✓"
                 round
-                color={r.status === 'onaylandi' ? colors.green : colors.muted}
+                color={colors.green}
                 busy={busy === key}
                 onPress={() => act(r, 'dismiss_request')}
               />

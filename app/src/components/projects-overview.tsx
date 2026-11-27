@@ -1,13 +1,20 @@
 import { router } from 'expo-router';
-import { Pressable, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { formatDateTime, formatMinutes, minutesSince } from '@/lib/format';
 import { must } from '@/lib/use-load';
 import { supabase } from '@/lib/supabase';
 import type { Project } from '@/lib/types';
+import { Delta, isLate, sumDelta, untilText } from './plan-delta';
 import { Badge, Body, Button, Card, Empty, Muted, Section, colors } from './ui';
 
-type StepCount = { project_id: number; status: string };
+type StepCount = {
+  project_id: number;
+  status: string;
+  planned_minutes: number;
+  started_at: string | null;
+  finished_at: string | null;
+};
 type OpenLog = {
   id: number;
   started_at: string;
@@ -16,7 +23,7 @@ type OpenLog = {
 };
 
 export type Overview = {
-  projects: (Project & { total: number; active: number; done: number })[];
+  projects: (Project & { total: number; active: number; done: number; delta: number })[];
   working: OpenLog[];
   pending: number;
   pendingMaterial: number;
@@ -27,7 +34,9 @@ export type Overview = {
 export async function loadOverview(pendingStatus: 'postabasi_bekliyor' | 'yonetici_bekliyor'): Promise<Overview> {
   const [projects, steps, working, m, l] = await Promise.all([
     must<Project[]>(supabase.from('projects').select('*, customers(name)').eq('status', 'acik').order('code')),
-    must<StepCount[]>(supabase.from('project_steps').select('project_id, status')),
+    must<StepCount[]>(
+      supabase.from('project_steps').select('project_id, status, planned_minutes, started_at, finished_at'),
+    ),
     must<OpenLog[]>(
       supabase
         .from('work_logs')
@@ -46,6 +55,7 @@ export async function loadOverview(pendingStatus: 'postabasi_bekliyor' | 'yoneti
         total: mine.length,
         active: mine.filter((s) => s.status === 'aktif').length,
         done: mine.filter((s) => s.status === 'bitti').length,
+        delta: sumDelta(mine),
       };
     }),
     working,
@@ -83,9 +93,12 @@ export function ProjectsOverview({ data }: { data: Overview }) {
         return (
           <Pressable key={p.id} onPress={() => router.push({ pathname: '/proje/[id]', params: { id: String(p.id) } })}>
             <Card>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Body bold>{p.code}</Body>
-                {p.active > 0 && <Badge label={`${p.active} aktif`} color={colors.green} />}
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Body bold>{p.code}</Body>
+                  {p.active > 0 && <Badge label={`${p.active} aktif`} color={colors.green} />}
+                </View>
+                {p.done > 0 && <Delta m={p.delta} size={16} />}
               </View>
               <Muted>
                 {p.customers?.name ?? 'Müşteri yok'}
@@ -97,6 +110,12 @@ export function ProjectsOverview({ data }: { data: Overview }) {
               <Muted>
                 {p.done}/{p.total} adım bitti (%{pct})
               </Muted>
+              {p.plan_finish && (
+                <Text style={{ fontSize: 14, color: isLate(p.plan_finish) ? colors.red : colors.text }}>
+                  Bitiş {formatDateTime(p.plan_finish).slice(0, 10)} ·{' '}
+                  <Text style={{ fontWeight: '700' }}>{untilText(p.plan_finish)}</Text>
+                </Text>
+              )}
             </Card>
           </Pressable>
         );

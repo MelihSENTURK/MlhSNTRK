@@ -80,7 +80,7 @@ export default function Giris() {
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.wrap}>
       <View style={styles.inner}>
         <Image source={require('@/assets/images/icon.png')} style={styles.logo} />
-        <Title>Saha Takip</Title>
+        <Title>{IS_DEMO ? '1 ' : ''}Saha Takip</Title>
         <Muted>Boyahane iş, malzeme ve izin takibi</Muted>
         {IS_DEMO && <DemoPicker />}
         <Card style={{ gap: 14, alignSelf: 'stretch', marginTop: 16 }}>

@@ -5,7 +5,7 @@ import { formatDateTime, formatMinutes, minutesSince } from '@/lib/format';
 import { must } from '@/lib/use-load';
 import { supabase } from '@/lib/supabase';
 import type { Project } from '@/lib/types';
-import { Badge, Body, Card, Empty, Muted, Section, colors } from './ui';
+import { Badge, Body, Button, Card, Empty, Muted, Section, colors } from './ui';
 
 type StepCount = { project_id: number; status: string };
 type OpenLog = {
@@ -19,6 +19,8 @@ export type Overview = {
   projects: (Project & { total: number; active: number; done: number })[];
   working: OpenLog[];
   pending: number;
+  pendingMaterial: number;
+  pendingLeave: number;
 };
 
 /** Postabaşı ve yönetici ana ekranı için: açık projeler, şu an çalışanlar, onay bekleyen talep sayısı. */
@@ -48,6 +50,8 @@ export async function loadOverview(pendingStatus: 'postabasi_bekliyor' | 'yoneti
     }),
     working,
     pending: (m.count ?? 0) + (l.count ?? 0),
+    pendingMaterial: m.count ?? 0,
+    pendingLeave: l.count ?? 0,
   };
 }
 
@@ -98,5 +102,25 @@ export function ProjectsOverview({ data }: { data: Overview }) {
         );
       })}
     </>
+  );
+}
+
+/** Ana ekranın üstü: malzeme ve izin onayı bekleyen talepler ayrı butonlarla, basınca sadece o tür açılır. */
+export function PendingButtons({ data }: { data?: Overview | null }) {
+  return (
+    <View style={{ gap: 10 }}>
+      <Button
+        title={`Malzeme onayı bekleyen (${data?.pendingMaterial ?? 0})`}
+        kind={data?.pendingMaterial ? 'primary' : 'ghost'}
+        big
+        onPress={() => router.push({ pathname: '/onaylar', params: { tur: 'malzeme' } })}
+      />
+      <Button
+        title={`İzin onayı bekleyen (${data?.pendingLeave ?? 0})`}
+        kind={data?.pendingLeave ? 'primary' : 'ghost'}
+        big
+        onPress={() => router.push({ pathname: '/onaylar', params: { tur: 'izin' } })}
+      />
+    </View>
   );
 }

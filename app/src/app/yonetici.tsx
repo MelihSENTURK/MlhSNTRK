@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { RequestMenu } from '@/components/menu';
-import { loadOverview, ProjectsOverview } from '@/components/projects-overview';
+import { loadOverview, PendingButtons, ProjectsOverview } from '@/components/projects-overview';
 import { Button, ErrorText, Loading, Screen } from '@/components/ui';
 import { useLoad } from '@/lib/use-load';
 
@@ -13,12 +13,7 @@ export default function YoneticiHome() {
   return (
     <Screen refreshing={loading} onRefresh={reload}>
       <ErrorText>{error}</ErrorText>
-      <Button
-        title={`Onay bekleyen talepler (${data?.pending ?? 0})`}
-        kind={data?.pending ? 'primary' : 'ghost'}
-        big
-        onPress={() => router.push('/onaylar')}
-      />
+      <PendingButtons data={data} />
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Button title="+ Yeni proje" kind="secondary" style={{ flex: 1 }} onPress={() => router.push('/yeni-proje')} />
         <Button title="Personel" kind="secondary" style={{ flex: 1 }} onPress={() => router.push('/personeller')} />
@@ -26,7 +21,7 @@ export default function YoneticiHome() {
       <Button title="Vardiyalar ve günlük çalışma saatleri" kind="secondary" onPress={() => router.push('/vardiyalar')} />
       <Button title="Adım şablonları" kind="ghost" onPress={() => router.push('/sablonlar')} />
       {data && <ProjectsOverview data={data} />}
-      <RequestMenu />
+      <RequestMenu accountOnly />
     </Screen>
   );
 }

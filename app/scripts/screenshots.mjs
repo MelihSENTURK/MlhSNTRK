@@ -93,8 +93,10 @@ await shot('postabasi-proje-adimlari');
 // Yönetici
 await loginAs('Yönetici');
 await shot('yonetici-yonetim');
-await go('/onaylar');
-await shot('yonetici-onaylar');
+await go('/onaylar?tur=malzeme');
+await shot('yonetici-onaylar-malzeme');
+await go('/onaylar?tur=izin');
+await shot('yonetici-onaylar-izin');
 await go('/proje/2');
 await shot('yonetici-proje-adimlari');
 await go('/yeni-proje');

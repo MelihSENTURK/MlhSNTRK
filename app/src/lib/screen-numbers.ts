@@ -19,4 +19,9 @@ export const SCREEN_NO: Record<string, number> = {
   vardiyalar: 14,
   ekibim: 15,
   raporlar: 16,
+  'mesai/index': 17,
+  'mesai/yeni': 18,
+  'mesai/[id]': 19,
+  'mesai-rapor': 20,
+  ekipler: 21,
 };

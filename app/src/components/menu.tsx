@@ -12,7 +12,7 @@ import { useLoad } from '@/lib/use-load';
 import type { AnyRequest } from './request-card';
 import { Badge, Body, Button, Card, Muted, Section, colors } from './ui';
 
-const WAITING = ['postabasi_bekliyor', 'yonetici_bekliyor'];
+const WAITING = ['postabasi_bekliyor', 'ustabasi_bekliyor', 'yonetici_bekliyor'];
 const DECIDED = ['onaylandi', 'reddedildi', 'iptal'];
 
 /**
@@ -33,7 +33,7 @@ export function RequestMenu({ extra, accountOnly }: { extra?: { title: string; h
       mine: mine.filter((r) => WAITING.includes(r.status) || (DECIDED.includes(r.status) && !r.seen_at)),
       // Postabaşının onaylayıp yöneticiye gönderdiği talepler: yönetici kararı bekleyenler + okundu denmemiş yönetici kararları
       team: team.filter(
-        (r) => r.status === 'yonetici_bekliyor' || (['onaylandi', 'reddedildi'].includes(r.status) && !!r.admin_at && !r.foreman_seen_at),
+        (r) => r.status === 'ustabasi_bekliyor' || r.status === 'yonetici_bekliyor' || (['onaylandi', 'reddedildi'].includes(r.status) && !!r.admin_at && !r.foreman_seen_at),
       ),
     };
   }, [me?.id, isForeman, accountOnly]);
@@ -87,6 +87,7 @@ export function RequestMenu({ extra, accountOnly }: { extra?: { title: string; h
 
 const STATUS_COLOR: Record<string, string> = {
   postabasi_bekliyor: colors.amber,
+  ustabasi_bekliyor: colors.amber,
   yonetici_bekliyor: colors.amber,
   onaylandi: colors.green,
   reddedildi: colors.red,
@@ -130,7 +131,10 @@ function RequestList({
         const key = `${r.kind}-${r.id}`;
         const mine = r.requester_id === myId;
         const cancellable =
-          mine && (r.status === 'postabasi_bekliyor' || (r.status === 'yonetici_bekliyor' && r.foreman_id === r.requester_id));
+          mine &&
+          (r.status === 'postabasi_bekliyor' ||
+            (r.status === 'ustabasi_bekliyor' && r.foreman_id === r.requester_id) ||
+            (r.status === 'yonetici_bekliyor' && r.foreman_id === r.requester_id && (!r.ustabasi_id || r.ustabasi_id === r.requester_id)));
         const decided = DECIDED.includes(r.status);
         return (
           <View

@@ -29,7 +29,7 @@ export default function Index() {
     );
   }
 
-  if (me.role === 1) return <Redirect href="/yonetici" />;
+  if (me.role === 1 || me.role === 4) return <Redirect href="/yonetici" />;
   if (me.role === 2) return <Redirect href="/formen" />;
   return <Redirect href="/personel" />;
 }

@@ -14,6 +14,7 @@ export const mins = (m: number) => (m >= 1 ? formatMinutes(Math.round(m)) : '0 d
 
 const STATUS: Record<string, string> = {
   postabasi_bekliyor: 'Postabaşı bekliyor',
+  ustabasi_bekliyor: 'Ustabaşı bekliyor',
   yonetici_bekliyor: 'Yönetici bekliyor',
   onaylandi: 'Onaylandı',
   reddedildi: 'Reddedildi',

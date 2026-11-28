@@ -3,9 +3,11 @@ import { View } from 'react-native';
 
 import { CurrentWork } from '@/components/current-work';
 import { RequestMenu } from '@/components/menu';
+import { OvertimeCard } from '@/components/overtime-card';
 import { Body, Button, Card, Empty, ErrorText, Loading, Muted, Screen, Section } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { formatMinutes } from '@/lib/format';
+import { loadMyOvertime } from '@/lib/overtime';
 import { groupSteps, loadActiveSteps, loadOpenWork } from '@/lib/queries';
 import { notify } from '@/lib/confirm';
 import { errorText, supabase } from '@/lib/supabase';
@@ -20,8 +22,12 @@ export default function PersonelHome() {
   const { data, loading, error, reload } = useLoad(
     async () => {
       if (!me) return null;
-      const [open, steps] = await Promise.all([loadOpenWork(me.id), loadActiveSteps()]);
-      return { open, steps };
+      const [open, steps, overtime] = await Promise.all([
+        loadOpenWork(me.id),
+        loadActiveSteps(),
+        loadMyOvertime(me.id),
+      ]);
+      return { open, steps, overtime };
     },
     [me?.id],
     20000,
@@ -43,6 +49,7 @@ export default function PersonelHome() {
   return (
     <Screen refreshing={loading} onRefresh={reload}>
       <ErrorText>{error}</ErrorText>
+      <OvertimeCard plans={data?.overtime} onChange={reload} />
       <CurrentWork log={data?.open ?? null} onChanged={reload} />
 
       {/* Devam eden iş bitene kadar diğer işler gösterilmez */}

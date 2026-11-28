@@ -104,7 +104,7 @@ export default function ProjeDetay() {
       else next.add(p);
       return next;
     });
-  const canEdit = me?.role === 1 || me?.role === 2;
+  const canEdit = me?.role === 1 || me?.role === 2 || me?.role === 4;
   const doneCount = data.steps.filter((s) => s.status === 'bitti').length;
   const totalDelta = sumDelta(data.steps);
   const remainingPlan = data.steps.filter((s) => s.status !== 'bitti').reduce((a, s) => a + s.planned_minutes, 0);

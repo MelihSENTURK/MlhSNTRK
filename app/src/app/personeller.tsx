@@ -43,7 +43,7 @@ export default function Personeller() {
               <Body bold>
                 #{p.id} {p.full_name}
               </Body>
-              <Badge label={ROLE_NAMES[p.role]} color={p.role === 1 ? colors.red : p.role === 2 ? colors.blue : colors.muted} />
+              <Badge label={ROLE_NAMES[p.role]} color={p.role === 1 ? colors.red : p.role === 4 ? colors.amber : p.role === 2 ? colors.blue : colors.muted} />
             </View>
             <Muted>
               {p.department ?? 'Departman yok'} · {p.shift ? `${p.shift}. vardiya` : 'Gündüz'} · {p.email ?? 'mail yok'}

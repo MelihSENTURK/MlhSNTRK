@@ -14,7 +14,8 @@ import {
   groupHeader,
   colors,
 } from '@/components/ui';
-import { SHIFTS, loadReport, periodRange, shiftOf, sumStats, type PeriodKind, type PersonStats } from '@/lib/report';
+import { SHIFTS, loadReport, periodRange, sumStats, type PeriodKind, type PersonStats } from '@/lib/report';
+import { loadTeams, personShift } from '@/lib/shifts';
 import { supabase } from '@/lib/supabase';
 import type { Personnel } from '@/lib/types';
 import { must, useLoad } from '@/lib/use-load';
@@ -48,7 +49,10 @@ export default function Raporlar() {
       await must<Personnel[]>(supabase.from('personnel').select('*').eq('is_active', true).order('full_name'))
     ).filter((p) => p.role !== 1);
     const { start, end } = periodRange(kind, offset);
-    return { people, ...(await loadReport(people, start, end)) };
+    const [report, teams] = await Promise.all([loadReport(people, start, end), loadTeams()]);
+    // Dönemin ilk haftasındaki vardiya (ekip döngüsü haftalık)
+    const shiftOf = new Map(people.map((p) => [p.id, personShift(p, start, teams)]));
+    return { people, shiftOf, teams, ...report };
   }, [kind, offset]);
 
   if (loading && !data) return <Loading />;
@@ -85,7 +89,7 @@ export default function Raporlar() {
       />
 
       {SHIFTS.map((sh) => {
-        const list = people.filter((p) => shiftOf(p) === sh.key);
+        const list = people.filter((p) => (data?.shiftOf.get(p.id) ?? null) === sh.key);
         if (!list.length) return null;
         const stats = list.map((p) => data?.stats.get(p.id));
         const t = sumStats(stats);

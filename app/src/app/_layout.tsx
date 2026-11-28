@@ -48,6 +48,11 @@ export default function RootLayout() {
         <Stack.Screen name="onaylar" options={{ title: 'Onay Bekleyenler' }} />
         <Stack.Screen name="ekibim" options={{ title: 'Ekibim' }} />
         <Stack.Screen name="raporlar" options={{ title: 'Vardiya Raporları' }} />
+        <Stack.Screen name="mesai/index" options={{ title: 'Mesai' }} />
+        <Stack.Screen name="mesai/yeni" options={{ title: 'Yeni Mesai Planı' }} />
+        <Stack.Screen name="mesai/[id]" options={{ title: 'Mesai' }} />
+        <Stack.Screen name="mesai-rapor" options={{ title: 'Mesai Raporu' }} />
+        <Stack.Screen name="ekipler" options={{ title: 'Ekipler ve Tatiller' }} />
       </Stack>
       <DialogHost />
     </AuthProvider>

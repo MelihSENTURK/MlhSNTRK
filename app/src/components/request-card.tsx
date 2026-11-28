@@ -6,6 +6,7 @@ import { Badge, Body, Card, Muted, colors } from './ui';
 
 const STATUS_COLOR: Record<RequestStatus, string> = {
   postabasi_bekliyor: colors.amber,
+  ustabasi_bekliyor: colors.amber,
   yonetici_bekliyor: colors.amber,
   onaylandi: colors.green,
   reddedildi: colors.red,

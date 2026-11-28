@@ -93,7 +93,7 @@ export default function Aktivitelerim() {
     if (!g) groups.push((g = { key, items: [], approved: 0, pending: 0, total: '' }));
     g.items.push(r);
     if (r.status === 'onaylandi') g.approved++;
-    if (r.status === 'postabasi_bekliyor' || r.status === 'yonetici_bekliyor') g.pending++;
+    if (r.status.endsWith('_bekliyor')) g.pending++;
   }
   for (const g of groups) {
     const ok = g.items.filter((r) => r.status === 'onaylandi');

@@ -58,6 +58,6 @@ export async function loadMyLeaveBalance(personnelId: number): Promise<MyLeaveBa
   return {
     entitled: Number(person.annual_leave_days ?? 14),
     used: sum(['onaylandi']),
-    pending: sum(['postabasi_bekliyor', 'yonetici_bekliyor']),
+    pending: sum(['postabasi_bekliyor', 'ustabasi_bekliyor', 'yonetici_bekliyor']),
   };
 }

@@ -4,6 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { Body, Button, Card, Empty, ErrorText, Loading, Muted, Screen, Section, colors } from '@/components/ui';
 import { formatDate, formatMinutes } from '@/lib/format';
+import { loadTeams, personShift } from '@/lib/shifts';
 import { supabase } from '@/lib/supabase';
 import type { Personnel } from '@/lib/types';
 import { must, useLoad } from '@/lib/use-load';
@@ -17,10 +18,10 @@ type Log = {
 };
 
 const SHIFTS: { key: number | null; label: string }[] = [
-  { key: null, label: 'Gündüz' },
-  { key: 1, label: '1. vardiya' },
-  { key: 2, label: '2. vardiya' },
-  { key: 3, label: '3. vardiya' },
+  { key: 1, label: '1. vardiya · gece 00-08' },
+  { key: 2, label: '2. vardiya · gündüz 08-16' },
+  { key: 3, label: '3. vardiya · akşam 16-24' },
+  { key: null, label: 'Vardiyası belirsiz' },
 ];
 
 const DAYS = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
@@ -39,7 +40,8 @@ export default function Vardiyalar() {
   const { data, loading, error, reload } = useLoad(async () => {
     const dayBefore = new Date(start.getTime() - 86400000).toISOString();
     const sel = 'id, personnel_id, started_at, finished_at, project_steps(name, projects(code))';
-    const [people, logs, open] = await Promise.all([
+    const [teams, people, logs, open] = await Promise.all([
+      loadTeams(),
       must<Personnel[]>(supabase.from('personnel').select('*').eq('is_active', true).order('full_name')),
       // O gün başlayanlar + bir önceki gün başlayıp güne sarkanlar
       must<Log[]>(supabase.from('work_logs').select(sel).gte('started_at', dayBefore).lt('started_at', to)),
@@ -47,7 +49,7 @@ export default function Vardiyalar() {
     ]);
     const all = new Map<number, Log>();
     for (const l of [...logs, ...open]) all.set(l.id, l);
-    return { people, logs: [...all.values()] };
+    return { people, teams, logs: [...all.values()] };
   }, [offset]);
 
   if (loading && !data) return <Loading />;
@@ -68,7 +70,8 @@ export default function Vardiyalar() {
     stats.set(l.personnel_id, st);
   }
   const people = data?.people ?? [];
-  const known = new Set(SHIFTS.map((s) => s.key));
+  const shiftOf = (p: Personnel) => personShift(p, start, data?.teams);
+  const teamName = (p: Personnel) => data?.teams.teams.find((t) => t.id === p.team_id)?.name;
   const dayLabel = offset === 0 ? 'Bugün' : offset === -1 ? 'Dün' : DAYS[start.getDay()];
 
   return (
@@ -85,7 +88,7 @@ export default function Vardiyalar() {
       <Muted>Süreler, iş kayıtlarının bu güne düşen kısmıdır. Devam eden işler şu ana kadar sayılır.</Muted>
 
       {SHIFTS.map((sh) => {
-        const list = people.filter((p) => (known.has(p.shift) ? p.shift === sh.key : sh.key === null));
+        const list = people.filter((p) => shiftOf(p) === sh.key);
         if (!list.length) return null;
         const total = list.reduce((t, p) => t + (stats.get(p.id)?.minutes ?? 0), 0);
         const working = list.filter((p) => stats.get(p.id)?.current).length;
@@ -113,7 +116,7 @@ export default function Vardiyalar() {
                     <View style={{ flex: 1, gap: 2 }}>
                       <Body bold>{p.full_name}</Body>
                       <Muted>
-                        {[p.department, p.title].filter(Boolean).join(' · ') || '-'}
+                        {[teamName(p), p.department, p.title].filter(Boolean).join(' · ') || '-'}
                         {cur ? ` · Çalışıyor: ${cur.project_steps?.projects?.code ?? ''} ${cur.project_steps?.name ?? ''}` : ''}
                       </Muted>
                     </View>

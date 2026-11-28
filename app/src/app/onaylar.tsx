@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
+import { stageOf } from '@/components/projects-overview';
 import { RequestCard, type AnyRequest } from '@/components/request-card';
 import { Body, Button, Chip, Empty, ErrorText, Field, Loading, Muted, Screen, colors } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -15,9 +16,16 @@ import { useLoad } from '@/lib/use-load';
 export default function Onaylar() {
   const { me } = useAuth();
   const { tur } = useLocalSearchParams<{ tur?: 'malzeme' | 'izin' }>();
-  const isAdmin = me?.role === 1;
+  const own = stageOf(me?.role);
   const [picked, setStage] = useState<RequestStatus | null>(null);
-  const stage = picked ?? (isAdmin ? 'yonetici_bekliyor' : 'postabasi_bekliyor');
+  const stage = picked ?? own;
+  // Yönetici ve ustabaşı önceki aşamalarda bekleyenleri de görebilir (yönetici onaylarsa talep sonuçlanır)
+  const stages: [RequestStatus, string][] =
+    me?.role === 1
+      ? [['yonetici_bekliyor', 'Bana gelenler'], ['ustabasi_bekliyor', 'Ustabaşında'], ['postabasi_bekliyor', 'Postabaşında']]
+      : me?.role === 4
+        ? [['ustabasi_bekliyor', 'Bana gelenler'], ['postabasi_bekliyor', 'Postabaşında']]
+        : [];
   const { data, loading, error, reload } = useLoad(async () => {
     const list = (await loadRequests({ status: stage })).filter((r) => !tur || r.kind === tur);
     const ids = [...new Set(list.filter((r) => r.kind === 'izin' && r.leave_type === ANNUAL).map((r) => r.requester_id))];
@@ -28,10 +36,11 @@ export default function Onaylar() {
   return (
     <Screen refreshing={loading} onRefresh={reload}>
       {!!tur && <Stack.Screen options={{ title: tur === 'malzeme' ? 'Malzeme Onayları' : 'İzin Onayları' }} />}
-      {isAdmin && (
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Chip label="Bana gelenler" selected={stage === 'yonetici_bekliyor'} onPress={() => setStage('yonetici_bekliyor')} />
-          <Chip label="Postabaşında bekleyenler" selected={stage === 'postabasi_bekliyor'} onPress={() => setStage('postabasi_bekliyor')} />
+      {stages.length > 0 && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {stages.map(([k, l]) => (
+            <Chip key={k} label={l} selected={stage === k} onPress={() => setStage(k)} />
+          ))}
         </View>
       )}
       <ErrorText>{error}</ErrorText>

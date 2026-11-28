@@ -194,10 +194,10 @@ export function sumStats(list: (PersonStats | undefined)[]) {
   return t;
 }
 
+/** Rapor grupları: 1 gece, 2 gündüz, 3 akşam; ekibi/vardiyası olmayanlar en sonda */
 export const SHIFTS: { key: number | null; label: string }[] = [
-  { key: null, label: 'Gündüz' },
-  { key: 1, label: '1. vardiya' },
-  { key: 2, label: '2. vardiya' },
-  { key: 3, label: '3. vardiya' },
+  { key: 1, label: '1. vardiya · gece 00-08' },
+  { key: 2, label: '2. vardiya · gündüz 08-16' },
+  { key: 3, label: '3. vardiya · akşam 16-24' },
+  { key: null, label: 'Vardiyası belirsiz' },
 ];
-export const shiftOf = (p: Personnel) => (SHIFTS.some((s) => s.key === p.shift) ? p.shift : null);

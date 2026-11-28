@@ -24,4 +24,5 @@ export const SCREEN_NO: Record<string, number> = {
   'mesai/[id]': 19,
   'mesai-rapor': 20,
   ekipler: 21,
+  mesailerim: 22,
 };

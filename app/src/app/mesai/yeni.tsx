@@ -63,9 +63,10 @@ export default function YeniMesai() {
   end.setHours(hour + hours);
 
   if (loading || !data || !me) return <Loading />;
-  const workers = data.all.filter((p) => p.role === 3);
+  // Planlayan kendisini de mesaiye yazabilir (postabaşı / ustabaşı da mesai yapar)
+  const workers = data.all.filter((p) => p.role === 3 || p.id === me.id);
   // Postabaşı önce kendi ekibini görür; yönetici / ustabaşı herkesi
-  const mine = me.role === 2 ? workers.filter((p) => p.supervisor_id === me.id) : workers;
+  const mine = me.role === 2 ? workers.filter((p) => p.supervisor_id === me.id || p.id === me.id) : workers;
   const list = showAll ? workers : mine;
   const shiftOf = (p: Personnel) => personShift(p, start, data.info);
 

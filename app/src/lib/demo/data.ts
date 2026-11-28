@@ -255,6 +255,8 @@ export function seed(): Record<string, Row[]> {
     { id: 3, foreman_id: 2, start_at: at(toSat + 7, 16), end_at: at(toSat + 7, 20), reason: 'Cumartesi akşam mesaisi', project_id: 2, work_type: 'Hazırlık', status: 'personel_bekliyor', created_at: ago(60) },
     // Dün bitti, postabaşı kapanışı bekleniyor
     { id: 4, foreman_id: 2, start_at: at(-1, 16), end_at: at(-1, 20), reason: 'Kapak sonkat yetiştirme', project_id: 1, product_id: 2, work_type: 'Boya', status: 'onaylandi', ustabasi_id: 9, admin_id: 1, admin_at: ago(3000), created_at: ago(4000) },
+    // İki hafta önce Pazar mesaisi, kapandı (ustabaşı da katıldı)
+    { id: 6, foreman_id: 9, start_at: at(toSat - 13, 8), end_at: at(toSat - 13, 16), reason: 'Pazar mesaisi', project_id: 2, product_id: 1, work_type: 'Hazırlık', status: 'kapandi', ustabasi_id: 9, admin_id: 1, closed_at: at(toSat - 13, 17), created_at: at(toSat - 16, 9) },
     // Geçen hafta kapandı
     { id: 5, foreman_id: 2, start_at: at(toSat - 7, 16), end_at: at(toSat - 7, 20), reason: 'Cumartesi mesaisi', project_id: 1, status: 'kapandi', ustabasi_id: 9, admin_id: 1, closed_at: at(toSat - 7, 21), created_at: at(toSat - 10, 9) },
   ];
@@ -269,6 +271,9 @@ export function seed(): Record<string, Row[]> {
     { plan_id: 4, personnel_id: 4, response: 'kabul', check_in: at(-1, 15, 55), check_out: at(-1, 20, 25) },
     { plan_id: 4, personnel_id: 7, response: 'kabul', check_in: at(-1, 16, 10), check_out: at(-1, 19, 40) },
     { plan_id: 5, personnel_id: 3, response: 'kabul', check_in: at(toSat - 7, 16), check_out: at(toSat - 7, 20, 15), final_start: at(toSat - 7, 16), final_end: at(toSat - 7, 20, 15) },
+    { plan_id: 5, personnel_id: 2, response: 'kabul', check_in: at(toSat - 7, 16), check_out: at(toSat - 7, 20), final_start: at(toSat - 7, 16), final_end: at(toSat - 7, 20) },
+    { plan_id: 6, personnel_id: 3, response: 'kabul', check_in: at(toSat - 13, 8), check_out: at(toSat - 13, 15, 30), final_start: at(toSat - 13, 8), final_end: at(toSat - 13, 15, 30) },
+    { plan_id: 6, personnel_id: 9, response: 'kabul', check_in: at(toSat - 13, 8), check_out: at(toSat - 13, 16), final_start: at(toSat - 13, 8), final_end: at(toSat - 13, 16) },
     { plan_id: 5, personnel_id: 4, response: 'kabul', check_in: at(toSat - 7, 16), check_out: at(toSat - 7, 19, 45), final_start: at(toSat - 7, 16), final_end: at(toSat - 7, 19, 45) },
   ];
   return {

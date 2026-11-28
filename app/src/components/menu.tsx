@@ -57,6 +57,9 @@ export function RequestMenu({ extra, accountOnly }: { extra?: { title: string; h
           <RequestList title="Onayladığım personel talepleri" items={pick(data?.team, 'izin')} myId={me?.id} onChange={reload} showName />
         )}
 
+        <Section>Mesai</Section>
+        <Button title="Mesailerim (aylık)" kind="secondary" onPress={() => router.push('/mesailerim')} />
+
         <Section>Geçmiş</Section>
         <Button title="Aktivitelerim (işler, malzeme, izin)" kind="secondary" onPress={() => router.push('/aktivitelerim')} />
         </>

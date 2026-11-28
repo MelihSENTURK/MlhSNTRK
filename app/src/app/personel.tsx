@@ -4,9 +4,8 @@ import { View } from 'react-native';
 import { CurrentWork } from '@/components/current-work';
 import { RequestMenu } from '@/components/menu';
 import { OvertimeCard } from '@/components/overtime-card';
-import { Body, Button, Card, Empty, ErrorText, Loading, Muted, Screen, Section } from '@/components/ui';
+import { Body, Button, Card, Empty, ErrorText, Loading, Screen, Section, colors } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { formatMinutes } from '@/lib/format';
 import { loadMyOvertime } from '@/lib/overtime';
 import { groupSteps, loadActiveSteps, loadOpenWork } from '@/lib/queries';
 import { notify } from '@/lib/confirm';
@@ -44,7 +43,8 @@ export default function PersonelHome() {
   if (loading && !data) return <Loading />;
 
   const hasOpen = !!data?.open;
-  const groups = groupSteps(data?.steps ?? []);
+  // Tek satır: proje, ürün, adım ve Başla; aynı proje / ürünün adımları alt alta
+  const steps = groupSteps(data?.steps ?? []).flatMap((g) => g.steps);
 
   return (
     <Screen refreshing={loading} onRefresh={reload}>
@@ -56,26 +56,30 @@ export default function PersonelHome() {
       {!hasOpen && (
         <>
           <Section>Aktif işler</Section>
-          {groups.length === 0 && <Empty>Şu an aktif bir iş adımı yok.</Empty>}
-          {groups.map((g) => (
-            <Card key={g.key} style={{ gap: 10 }}>
-              <View>
-                <Body bold>{g.title}</Body>
-                {!!g.subtitle && <Muted>{g.subtitle}</Muted>}
-              </View>
-              {g.steps.map((s) => (
-                <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          {steps.length === 0 && <Empty>Şu an aktif bir iş adımı yok.</Empty>}
+          {steps.length > 0 && (
+            <Card style={{ gap: 0, paddingVertical: 4 }}>
+              {steps.map((s, i) => (
+                <View
+                  key={s.id}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 10,
+                    paddingVertical: 8,
+                    borderTopWidth: i ? 1 : 0,
+                    borderTopColor: colors.border,
+                  }}>
                   <View style={{ flex: 1 }}>
-                    <Body>{s.name}</Body>
-                    <Muted>
-                      {s.coat_name} · Plan {formatMinutes(s.planned_minutes)}
-                    </Muted>
+                    <Body bold>
+                      {s.projects?.code} {s.products?.name} {s.name}
+                    </Body>
                   </View>
                   <Button title="Başla" loading={starting === s.id} onPress={() => start(s.id)} />
                 </View>
               ))}
             </Card>
-          ))}
+          )}
         </>
       )}
 

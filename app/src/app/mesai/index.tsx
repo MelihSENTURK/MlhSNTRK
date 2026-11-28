@@ -1,7 +1,22 @@
 import { router } from 'expo-router';
-import { Pressable, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 
-import { Badge, Body, Button, Card, Empty, ErrorText, Loading, Muted, Screen, Section } from '@/components/ui';
+import {
+  Badge,
+  Body,
+  Button,
+  Card,
+  Empty,
+  ErrorText,
+  GroupBody,
+  Loading,
+  Muted,
+  Screen,
+  Section,
+  colors,
+  groupHeader,
+} from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import {
   OT_STATUS,
@@ -54,9 +69,7 @@ export default function MesaiList() {
               {title} ({list.length})
             </Section>
             {list.length === 0 && <Empty>Kayıt yok.</Empty>}
-            {list.map((p) => (
-              <PlanRow key={p.id} p={p} />
-            ))}
+            {title === 'Geçmiş' ? <History list={list} /> : list.map((p) => <PlanRow key={p.id} p={p} />)}
           </View>
         ) : null,
       )}
@@ -84,5 +97,64 @@ export function PlanRow({ p }: { p: PlanWithMembers }) {
         </Muted>
       </Card>
     </Pressable>
+  );
+}
+
+const MONTHS = [
+  'Ocak',
+  'Şubat',
+  'Mart',
+  'Nisan',
+  'Mayıs',
+  'Haziran',
+  'Temmuz',
+  'Ağustos',
+  'Eylül',
+  'Ekim',
+  'Kasım',
+  'Aralık',
+];
+
+/** Geçmiş planlar aylara göre kapalı gruplar; başlığa basınca o ayın planları açılır */
+function History({ list }: { list: PlanWithMembers[] }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const groups = new Map<string, PlanWithMembers[]>();
+  for (const p of list) {
+    const d = new Date(p.start_at);
+    const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    groups.set(k, [...(groups.get(k) ?? []), p]);
+  }
+  return (
+    <>
+      {[...groups.entries()].map(([k, ps]) => {
+        const [y, mo] = k.split('-').map(Number);
+        const closed = ps.filter((p) => p.status === 'kapandi').length;
+        return (
+          <View key={k} style={{ gap: 8 }}>
+            <Pressable onPress={() => setOpen(open === k ? null : k)}>
+              <Card style={{ ...groupHeader, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <View style={{ flex: 1 }}>
+                  <Body bold>
+                    {MONTHS[mo - 1]} {y}
+                  </Body>
+                  <Muted>
+                    {ps.length} plan · {closed} kapandı
+                    {ps.length - closed ? ` · ${ps.length - closed} iptal / red` : ''}
+                  </Muted>
+                </View>
+                <Text style={{ color: colors.muted, fontSize: 16 }}>{open === k ? '▾' : '▸'}</Text>
+              </Card>
+            </Pressable>
+            {open === k && (
+              <GroupBody>
+                {ps.map((p) => (
+                  <PlanRow key={p.id} p={p} />
+                ))}
+              </GroupBody>
+            )}
+          </View>
+        );
+      })}
+    </>
   );
 }

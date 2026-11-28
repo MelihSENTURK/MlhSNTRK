@@ -42,7 +42,7 @@ export default function YoneticiHome() {
       </View>
       {admin && <Button title="Adım şablonları" kind="ghost" onPress={() => router.push('/sablonlar')} />}
       {data && <ProjectsOverview data={data} />}
-      <RequestMenu accountOnly />
+      <RequestMenu accountOnly={admin} />
     </Screen>
   );
 }

@@ -248,6 +248,7 @@ function defaults(table: string): Row {
 }
 
 // ---------- RPC ----------
+const OPEN_OT = ['personel_bekliyor', 'ustabasi_bekliyor', 'yonetici_bekliyor', 'onaylandi'];
 function overtimeAdvance(p: Row) {
   const ms = db.overtime_members.filter((m) => m.plan_id === p.id);
   if (ms.some((m) => m.response === 'bekliyor')) return;
@@ -403,9 +404,29 @@ function rpcRun(name: string, a: Row): any {
     case 'respond_overtime': {
       const p = db.overtime_plans.find((x) => x.id === a.p_plan);
       const m = db.overtime_members.find((x) => x.plan_id === a.p_plan && x.personnel_id === who?.id);
-      if (!p || !m || p.status !== 'personel_bekliyor') throw new Error('Bu davete artık yanıt verilemez');
+      if (!p || !m || m.response !== 'bekliyor' || !OPEN_OT.includes(p.status) || p.end_at <= nowIso())
+        throw new Error('Bu davete artık yanıt verilemez');
       Object.assign(m, { response: a.p_accept ? 'kabul' : 'ret', responded_at: nowIso() });
       overtimeAdvance(p);
+      return null;
+    }
+    case 'add_overtime_member': {
+      const p = db.overtime_plans.find((x) => x.id === a.p_plan);
+      if (!p || !who || !OPEN_OT.includes(p.status) || p.end_at <= nowIso() || (p.foreman_id !== who.id && who.role !== 1 && who.role !== 4))
+        throw new Error('Bu mesaiye personel eklenemez');
+      const m = db.overtime_members.find((x) => x.plan_id === p.id && x.personnel_id === a.p_personnel);
+      if (!m) db.overtime_members.push({ plan_id: p.id, personnel_id: a.p_personnel, response: 'bekliyor' });
+      else if (m.response === 'ret') Object.assign(m, { response: 'bekliyor', responded_at: null });
+      return null;
+    }
+    case 'remove_overtime_member': {
+      const p = db.overtime_plans.find((x) => x.id === a.p_plan);
+      if (!p || !who || !OPEN_OT.includes(p.status) || (p.foreman_id !== who.id && who.role !== 1 && who.role !== 4))
+        throw new Error('Bu mesaiden personel çıkarılamaz');
+      const i = db.overtime_members.findIndex((x) => x.plan_id === p.id && x.personnel_id === a.p_personnel && !x.check_in);
+      if (i < 0) throw new Error('Mesaiye giriş yapmış personel çıkarılamaz');
+      db.overtime_members.splice(i, 1);
+      if (p.status === 'personel_bekliyor') overtimeAdvance(p);
       return null;
     }
     case 'forward_overtime': {

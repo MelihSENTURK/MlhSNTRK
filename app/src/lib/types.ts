@@ -1,10 +1,14 @@
-export type Role = 1 | 2 | 3;
+export type Role = 1 | 2 | 3 | 4;
 
 export const ROLE_NAMES: Record<Role, string> = {
   1: 'Yönetici',
   2: 'Postabaşı',
   3: 'Personel',
+  4: 'Ustabaşı',
 };
+
+/** Yönetici ve ustabaşı: ustabaşı yöneticinin ekranlarını görür (proje, personel ve şablon yönetimi hariç). */
+export const isManager = (role?: Role | null) => role === 1 || role === 4;
 
 export type Personnel = {
   id: number;
@@ -17,6 +21,7 @@ export type Personnel = {
   shift: number | null;
   is_active: boolean;
   annual_leave_days?: number;
+  team_id?: number | null;
 };
 
 export type Project = {
@@ -58,10 +63,11 @@ export type WorkLog = {
   project_steps?: ProjectStep | null;
 };
 
-export type RequestStatus = 'postabasi_bekliyor' | 'yonetici_bekliyor' | 'onaylandi' | 'reddedildi' | 'iptal';
+export type RequestStatus = 'postabasi_bekliyor' | 'ustabasi_bekliyor' | 'yonetici_bekliyor' | 'onaylandi' | 'reddedildi' | 'iptal';
 
 export const REQUEST_STATUS_TEXT: Record<RequestStatus, string> = {
   postabasi_bekliyor: 'Postabaşı onayı bekliyor',
+  ustabasi_bekliyor: 'Ustabaşı onayı bekliyor',
   yonetici_bekliyor: 'Yönetici onayı bekliyor',
   onaylandi: 'Onaylandı',
   reddedildi: 'Reddedildi',
@@ -79,6 +85,7 @@ export type MaterialRequest = {
   status: RequestStatus;
   reject_reason: string | null;
   foreman_id?: number | null;
+  ustabasi_id?: number | null;
   seen_at?: string | null;
   foreman_seen_at?: string | null;
   admin_at?: string | null;
@@ -97,6 +104,7 @@ export type LeaveRequest = {
   status: RequestStatus;
   reject_reason: string | null;
   foreman_id?: number | null;
+  ustabasi_id?: number | null;
   seen_at?: string | null;
   foreman_seen_at?: string | null;
   admin_at?: string | null;

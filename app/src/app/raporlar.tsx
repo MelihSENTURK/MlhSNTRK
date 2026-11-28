@@ -2,8 +2,20 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { Eff, EffNote, PeriodBar, PersonCard, Tiles, mins } from '@/components/report-ui';
-import { Card, Empty, ErrorText, Loading, Muted, Screen, Section, colors } from '@/components/ui';
-import { SHIFTS, loadReport, periodRange, shiftOf, sumStats, type PeriodKind, type PersonStats } from '@/lib/report';
+import {
+  Card,
+  Empty,
+  ErrorText,
+  Loading,
+  Muted,
+  Screen,
+  Section,
+  GroupBody,
+  groupHeader,
+  colors,
+} from '@/components/ui';
+import { SHIFTS, loadReport, periodRange, sumStats, type PeriodKind, type PersonStats } from '@/lib/report';
+import { loadTeams, personShift } from '@/lib/shifts';
 import { supabase } from '@/lib/supabase';
 import type { Personnel } from '@/lib/types';
 import { must, useLoad } from '@/lib/use-load';
@@ -37,7 +49,10 @@ export default function Raporlar() {
       await must<Personnel[]>(supabase.from('personnel').select('*').eq('is_active', true).order('full_name'))
     ).filter((p) => p.role !== 1);
     const { start, end } = periodRange(kind, offset);
-    return { people, ...(await loadReport(people, start, end)) };
+    const [report, teams] = await Promise.all([loadReport(people, start, end), loadTeams()]);
+    // Dönemin ilk haftasındaki vardiya (ekip döngüsü haftalık)
+    const shiftOf = new Map(people.map((p) => [p.id, personShift(p, start, teams)]));
+    return { people, shiftOf, teams, ...report };
   }, [kind, offset]);
 
   if (loading && !data) return <Loading />;
@@ -74,7 +89,7 @@ export default function Raporlar() {
       />
 
       {SHIFTS.map((sh) => {
-        const list = people.filter((p) => shiftOf(p) === sh.key);
+        const list = people.filter((p) => (data?.shiftOf.get(p.id) ?? null) === sh.key);
         if (!list.length) return null;
         const stats = list.map((p) => data?.stats.get(p.id));
         const t = sumStats(stats);
@@ -84,7 +99,13 @@ export default function Raporlar() {
         return (
           <View key={k} style={{ gap: 8 }}>
             <Pressable onPress={() => toggle(k)} accessibilityRole="button">
-              <Card style={{ gap: 6, borderLeftWidth: 4, borderLeftColor: t.working ? colors.green : colors.blue }}>
+              <Card
+                style={{
+                  ...groupHeader,
+                  gap: 6,
+                  borderLeftWidth: 4,
+                  borderLeftColor: t.working ? colors.green : colors.blue,
+                }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Text style={{ flex: 1, fontWeight: '800', fontSize: 17, color: colors.text }}>{sh.label}</Text>
                   <Eff s={t} />
@@ -99,7 +120,7 @@ export default function Raporlar() {
               </Card>
             </Pressable>
             {expanded && (
-              <>
+              <GroupBody>
                 <Section>Projeye göre</Section>
                 {byProject(stats).map(([code, r]) => (
                   <Card key={code} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 }}>
@@ -115,7 +136,7 @@ export default function Raporlar() {
                 {list.map((p) => (
                   <PersonCard key={p.id} p={p} st={data?.stats.get(p.id)} bal={data?.balances.get(p.id)} />
                 ))}
-              </>
+              </GroupBody>
             )}
           </View>
         );

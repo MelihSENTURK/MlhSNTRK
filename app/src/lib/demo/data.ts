@@ -196,6 +196,7 @@ export function seed(): Record<string, Row[]> {
   ];
   material_requests.push(
     { id: 6, requester_id: 3, project_id: null, material_id: 4, material_text: 'Eldiven', quantity: 3, unit: 'çift', note: null, status: 'iptal', reject_reason: null, created_at: ago(70) },
+    { id: 7, requester_id: 3, project_id: 1, material_id: 14, material_text: 'Tiner', quantity: 10, unit: 'lt', note: null, status: 'onaylandi', admin_at: ago(4000), seen_at: ago(3900), reject_reason: null, created_at: ago(5000) },
   );
   material_requests.push(
     { id: 4, requester_id: 2, project_id: null, material_id: 10, material_text: 'El feneri', quantity: 2, unit: 'adet', note: null, status: 'yonetici_bekliyor', foreman_id: 2, reject_reason: null, created_at: ago(90) },
@@ -209,7 +210,73 @@ export function seed(): Record<string, Row[]> {
     { id: 6, requester_id: 4, leave_type: 'Yıllık izin', start_at: day(-120), end_at: day(-109, 17), note: 'Yaz tatili', status: 'onaylandi', seen_at: ago(170000), reject_reason: null, created_at: ago(180000) },
     { id: 3, requester_id: 3, leave_type: 'Mazeret izni', start_at: day(-15), end_at: day(-15, 17), note: null, status: 'reddedildi', seen_at: ago(29000), reject_reason: 'Proje teslim haftası', created_at: ago(30000) },
   ];
+  // Ustabaşı, ekipler (A/B/C haftalık döner, gündüz ekibi sabit 2. vardiya), resmi tatiller, mesailer
+  personnel.push({ id: 9, annual_leave_days: 20, email: 'ustabasi@demo.com', full_name: 'Kemal Usta', department: 'Boya', title: 'Ustabaşı', role: 4, supervisor_id: null, shift: null, is_active: true });
+  const monday = new Date(now);
+  monday.setHours(0, 0, 0, 0);
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const app_settings: Row[] = [
+    { key: 'rotation_anchor', value: `${monday.getFullYear()}-${pad(monday.getMonth() + 1)}-${pad(monday.getDate())}` },
+  ];
+  const teams: Row[] = [
+    { id: 1, name: 'Gündüz ekibi', fixed_shift: 2, base_shift: null, sort_order: 0, is_active: true },
+    { id: 2, name: 'A ekibi', fixed_shift: null, base_shift: 2, sort_order: 1, is_active: true },
+    { id: 3, name: 'B ekibi', fixed_shift: null, base_shift: 1, sort_order: 2, is_active: true },
+    { id: 4, name: 'C ekibi', fixed_shift: null, base_shift: 3, sort_order: 3, is_active: true },
+  ];
+  const teamOf: Record<number, number> = { 2: 2, 3: 2, 4: 2, 5: 3, 7: 1, 8: 4 };
+  for (const p of personnel) p.team_id = teamOf[p.id] ?? null;
+  const y = new Date(now).getFullYear();
+  const holidays: Row[] = [
+    { day: `${y}-01-01`, name: 'Yılbaşı' },
+    { day: `${y}-04-23`, name: 'Ulusal Egemenlik ve Çocuk Bayramı' },
+    { day: `${y}-05-01`, name: 'Emek ve Dayanışma Günü' },
+    { day: `${y}-05-19`, name: 'Gençlik ve Spor Bayramı' },
+    { day: `${y}-07-15`, name: 'Demokrasi ve Milli Birlik Günü' },
+    { day: `${y}-08-30`, name: 'Zafer Bayramı' },
+    { day: `${y}-10-29`, name: 'Cumhuriyet Bayramı' },
+    { day: `${y + 1}-01-01`, name: 'Yılbaşı' },
+  ];
+  const at = (d: number, h: number, m = 0) => {
+    const x = new Date(now);
+    x.setDate(x.getDate() + d);
+    x.setHours(h, m, 0, 0);
+    return x.toISOString();
+  };
+  // Önümüzdeki Cumartesi ve Pazar (bugün Cumartesiyse bugün/yarın)
+  const toSat = (6 - new Date(now).getDay() + 7) % 7;
+  const overtime_plans: Row[] = [
+    // Şu an devam eden, onaylı mesai (personel giriş yapabilir)
+    { id: 1, foreman_id: 2, start_at: ago(30), end_at: ago(-210), reason: 'DS26-1110 teslim öncesi astar', project_id: 1, product_id: 1, work_type: 'Boya', status: 'onaylandi', ustabasi_id: 9, ustabasi_at: ago(1500), admin_id: 1, admin_at: ago(1400), created_at: ago(2000) },
+    // Pazar 08-16, ustabaşı onayında
+    { id: 2, foreman_id: 2, start_at: at(toSat + 1, 8), end_at: at(toSat + 1, 16), reason: 'Haftalık Pazar mesaisi (1. vardiya ekibi)', project_id: null, status: 'ustabasi_bekliyor', created_at: ago(300) },
+    // Gelecek Cumartesi 16-20, personel yanıtı bekleniyor
+    { id: 3, foreman_id: 2, start_at: at(toSat + 7, 16), end_at: at(toSat + 7, 20), reason: 'Cumartesi akşam mesaisi', project_id: 2, work_type: 'Hazırlık', status: 'personel_bekliyor', created_at: ago(60) },
+    // Dün bitti, postabaşı kapanışı bekleniyor
+    { id: 4, foreman_id: 2, start_at: at(-1, 16), end_at: at(-1, 20), reason: 'Kapak sonkat yetiştirme', project_id: 1, product_id: 2, work_type: 'Boya', status: 'onaylandi', ustabasi_id: 9, admin_id: 1, admin_at: ago(3000), created_at: ago(4000) },
+    // Geçen hafta kapandı
+    { id: 5, foreman_id: 2, start_at: at(toSat - 7, 16), end_at: at(toSat - 7, 20), reason: 'Cumartesi mesaisi', project_id: 1, status: 'kapandi', ustabasi_id: 9, admin_id: 1, closed_at: at(toSat - 7, 21), created_at: at(toSat - 10, 9) },
+  ];
+  const overtime_members: Row[] = [
+    { plan_id: 1, personnel_id: 3, response: 'kabul', responded_at: ago(1800) },
+    { plan_id: 1, personnel_id: 4, response: 'kabul', responded_at: ago(1800), check_in: ago(25) },
+    { plan_id: 1, personnel_id: 7, response: 'ret', responded_at: ago(1700) },
+    { plan_id: 2, personnel_id: 5, response: 'kabul', responded_at: ago(200) },
+    { plan_id: 2, personnel_id: 8, response: 'kabul', responded_at: ago(180) },
+    { plan_id: 3, personnel_id: 3, response: 'bekliyor' },
+    { plan_id: 3, personnel_id: 4, response: 'kabul', responded_at: ago(30) },
+    { plan_id: 4, personnel_id: 4, response: 'kabul', check_in: at(-1, 15, 55), check_out: at(-1, 20, 25) },
+    { plan_id: 4, personnel_id: 7, response: 'kabul', check_in: at(-1, 16, 10), check_out: at(-1, 19, 40) },
+    { plan_id: 5, personnel_id: 3, response: 'kabul', check_in: at(toSat - 7, 16), check_out: at(toSat - 7, 20, 15), final_start: at(toSat - 7, 16), final_end: at(toSat - 7, 20, 15) },
+    { plan_id: 5, personnel_id: 4, response: 'kabul', check_in: at(toSat - 7, 16), check_out: at(toSat - 7, 19, 45), final_start: at(toSat - 7, 16), final_end: at(toSat - 7, 19, 45) },
+  ];
   return {
+    app_settings,
+    teams,
+    holidays,
+    overtime_plans,
+    overtime_members,
     personnel,
     customers,
     products,

@@ -102,6 +102,18 @@ export function Card({ children, style }: { children: ReactNode; style?: ViewSty
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
+/** Açılır grup başlığı (ürün, vardiya, malzeme/izin grubu): açık mavi zemin, alt satırlardan ayrılsın */
+export const groupHeader: ViewStyle = { backgroundColor: '#E3ECF8', borderColor: '#AFC4E6' };
+
+/** Grubun açılan alt satırları: içeriden başlar, solda grup çizgisi */
+export function GroupBody({ children }: { children: ReactNode }) {
+  return (
+    <View style={{ marginLeft: 12, paddingLeft: 10, borderLeftWidth: 3, borderLeftColor: '#AFC4E6', gap: 8 }}>
+      {children}
+    </View>
+  );
+}
+
 export function Title({ children }: { children: ReactNode }) {
   return <Text style={styles.title}>{children}</Text>;
 }
@@ -121,11 +133,11 @@ export function Body({ children, bold }: { children: ReactNode; bold?: boolean }
   return <Text style={[styles.body, bold && { fontWeight: '700' }]}>{children}</Text>;
 }
 
-export function Field({ label, ...props }: TextInputProps & { label: string }) {
+export function Field({ label, style, ...props }: TextInputProps & { label: string }) {
   return (
     <View style={{ gap: 6 }}>
       {!!label && <Text style={styles.label}>{label}</Text>}
-      <TextInput placeholderTextColor={colors.muted} style={styles.input} {...props} />
+      <TextInput placeholderTextColor={colors.muted} style={[styles.input, style]} {...props} />
     </View>
   );
 }

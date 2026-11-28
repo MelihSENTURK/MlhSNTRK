@@ -28,11 +28,27 @@ export type Overview = {
   pending: number;
   pendingMaterial: number;
   pendingLeave: number;
+  pendingOvertime: number;
 };
 
+/** Rolün onay beklediği aşama: postabaşı -> ustabaşı -> yönetici */
+export const stageOf = (role?: number) =>
+  role === 1 ? 'yonetici_bekliyor' : role === 4 ? 'ustabasi_bekliyor' : 'postabasi_bekliyor';
+
 /** Postabaşı ve yönetici ana ekranı için: açık projeler, şu an çalışanlar, onay bekleyen talep sayısı. */
-export async function loadOverview(pendingStatus: 'postabasi_bekliyor' | 'yonetici_bekliyor'): Promise<Overview> {
-  const [projects, steps, working, m, l] = await Promise.all([
+export async function loadOverview(role: number, meId: number): Promise<Overview> {
+  const pendingStatus = stageOf(role);
+  // Mesai: yönetici/ustabaşı kendi onay aşamasındakileri; postabaşı kendi planlarından bekleyen ve kapanışı gelenleri sayar
+  const overtime =
+    role === 2
+      ? supabase
+          .from('overtime_plans')
+          .select('id', { count: 'exact', head: true })
+          .eq('foreman_id', meId)
+          .eq('status', 'onaylandi')
+          .lt('end_at', new Date().toISOString())
+      : supabase.from('overtime_plans').select('id', { count: 'exact', head: true }).eq('status', pendingStatus);
+  const [projects, steps, working, m, l, o] = await Promise.all([
     must<Project[]>(supabase.from('projects').select('*, customers(name)').eq('status', 'acik').order('code')),
     must<StepCount[]>(
       supabase.from('project_steps').select('project_id, status, planned_minutes, started_at, finished_at'),
@@ -46,6 +62,7 @@ export async function loadOverview(pendingStatus: 'postabasi_bekliyor' | 'yoneti
     ),
     supabase.from('material_requests').select('id', { count: 'exact', head: true }).eq('status', pendingStatus),
     supabase.from('leave_requests').select('id', { count: 'exact', head: true }).eq('status', pendingStatus),
+    overtime,
   ]);
   return {
     projects: projects.map((p) => {
@@ -62,6 +79,7 @@ export async function loadOverview(pendingStatus: 'postabasi_bekliyor' | 'yoneti
     pending: (m.count ?? 0) + (l.count ?? 0),
     pendingMaterial: m.count ?? 0,
     pendingLeave: l.count ?? 0,
+    pendingOvertime: o.count ?? 0,
   };
 }
 
@@ -125,7 +143,8 @@ export function ProjectsOverview({ data }: { data: Overview }) {
 }
 
 /** Ana ekranın üstü: malzeme ve izin onayı bekleyen talepler ayrı butonlarla, basınca sadece o tür açılır. */
-export function PendingButtons({ data }: { data?: Overview | null }) {
+export function PendingButtons({ data, role }: { data?: Overview | null; role?: number }) {
+  const foreman = role === 2;
   return (
     <View style={{ gap: 10 }}>
       <Button
@@ -139,6 +158,12 @@ export function PendingButtons({ data }: { data?: Overview | null }) {
         kind={data?.pendingLeave ? 'primary' : 'ghost'}
         big
         onPress={() => router.push({ pathname: '/onaylar', params: { tur: 'izin' } })}
+      />
+      <Button
+        title={foreman ? `Mesai · kapanış bekleyen (${data?.pendingOvertime ?? 0})` : `Mesai onayı bekleyen (${data?.pendingOvertime ?? 0})`}
+        kind={data?.pendingOvertime ? 'primary' : 'ghost'}
+        big
+        onPress={() => router.push('/mesai')}
       />
     </View>
   );

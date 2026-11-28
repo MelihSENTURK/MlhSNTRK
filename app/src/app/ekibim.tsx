@@ -34,7 +34,7 @@ export default function Ekibim() {
   return (
     <Screen refreshing={loading} onRefresh={reload}>
       <ErrorText>{error}</ErrorText>
-      {me?.role === 1 && (
+      {(me?.role === 1 || me?.role === 4) && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <Chip label="Tüm personel" selected={foreman === null} onPress={() => setForeman(null)} />
           {data?.foremen.map((f) => (

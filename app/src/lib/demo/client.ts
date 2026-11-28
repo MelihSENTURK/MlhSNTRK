@@ -77,8 +77,8 @@ function parseSel(s: string): Sel {
   return sel;
 }
 function fkFor(row: Row, embed: string): string {
-  if (embed === 'personnel') return 'requester_id' in row ? 'requester_id' : 'personnel_id';
-  return { customers: 'customer_id', products: 'product_id', projects: 'project_id', project_steps: 'project_step_id', materials: 'material_id' }[embed] ?? `${embed}_id`;
+  if (embed === 'personnel') return 'requester_id' in row ? 'requester_id' : 'personnel_id' in row ? 'personnel_id' : 'foreman_id';
+  return { customers: 'customer_id', products: 'product_id', projects: 'project_id', project_steps: 'project_step_id', materials: 'material_id', overtime_plans: 'plan_id', teams: 'team_id' }[embed] ?? `${embed}_id`;
 }
 function shape(row: Row, sel: Sel): Row {
   const out: Row = sel.star ? { ...row } : {};
@@ -189,7 +189,14 @@ class Query implements PromiseLike<Result> {
         // Veritabanındaki tetikleyicinin karşılığı: postabaşı / yönetici talebi doğrudan yönetici onayına düşer
         if (this.table === 'material_requests' || this.table === 'leave_requests') {
           const role = db.personnel.find((p) => p.id === r.requester_id)?.role;
-          if (role === 1 || role === 2) Object.assign(r, { status: 'yonetici_bekliyor', foreman_id: r.requester_id, foreman_at: nowIso() });
+          if (role === 2) Object.assign(r, { status: 'ustabasi_bekliyor', foreman_id: r.requester_id, foreman_at: nowIso() });
+          else if (role === 1 || role === 4)
+            Object.assign(r, {
+              status: 'yonetici_bekliyor',
+              foreman_id: r.requester_id,
+              foreman_at: nowIso(),
+              ustabasi_id: role === 4 ? r.requester_id : null,
+            });
           else r.status = 'postabasi_bekliyor';
         }
         rows.push(r);
@@ -241,6 +248,13 @@ function defaults(table: string): Row {
 }
 
 // ---------- RPC ----------
+function overtimeAdvance(p: Row) {
+  const ms = db.overtime_members.filter((m) => m.plan_id === p.id);
+  if (ms.some((m) => m.response === 'bekliyor')) return;
+  if (ms.some((m) => m.response === 'kabul')) p.status = 'ustabasi_bekliyor';
+  else Object.assign(p, { status: 'reddedildi', reject_reason: 'Davet edilen personel kabul etmedi' });
+}
+
 function rpcRun(name: string, a: Row): any {
   const who = me();
   switch (name) {
@@ -287,10 +301,18 @@ function rpcRun(name: string, a: Row): any {
       const t = a.p_kind === 'malzeme' ? 'material_requests' : 'leave_requests';
       const r = db[t].find((x) => x.id === a.p_id);
       if (!r || !who) throw new Error('Talep yok');
-      if (r.status === 'postabasi_bekliyor' && who.role <= 2)
-        Object.assign(r, { status: a.p_approve ? 'yonetici_bekliyor' : 'reddedildi', foreman_id: who.id, foreman_at: nowIso() });
-      else if (r.status === 'yonetici_bekliyor' && who.role === 1)
+      const pending = ['postabasi_bekliyor', 'ustabasi_bekliyor', 'yonetici_bekliyor'].includes(r.status);
+      if (who.role === 1 && pending)
         Object.assign(r, { status: a.p_approve ? 'onaylandi' : 'reddedildi', admin_id: who.id, admin_at: nowIso() });
+      else if (r.status === 'postabasi_bekliyor' && (who.role === 2 || who.role === 4))
+        Object.assign(r, {
+          status: !a.p_approve ? 'reddedildi' : who.role === 4 ? 'yonetici_bekliyor' : 'ustabasi_bekliyor',
+          foreman_id: who.id,
+          foreman_at: nowIso(),
+          ...(who.role === 4 ? { ustabasi_id: who.id, ustabasi_at: nowIso() } : {}),
+        });
+      else if (r.status === 'ustabasi_bekliyor' && who.role === 4)
+        Object.assign(r, { status: a.p_approve ? 'yonetici_bekliyor' : 'reddedildi', ustabasi_id: who.id, ustabasi_at: nowIso() });
       else throw new Error('Bu talebi onaylama yetkiniz yok');
       r.reject_reason = a.p_reason ?? null;
       return null;
@@ -349,7 +371,9 @@ function rpcRun(name: string, a: Row): any {
       const r = db[a.p_kind === 'malzeme' ? 'material_requests' : 'leave_requests'].find((x) => x.id === a.p_id);
       const ok =
         r && who && r.requester_id === who.id &&
-        (r.status === 'postabasi_bekliyor' || (r.status === 'yonetici_bekliyor' && r.foreman_id === r.requester_id));
+        (r.status === 'postabasi_bekliyor' ||
+          (r.status === 'ustabasi_bekliyor' && r.foreman_id === r.requester_id) ||
+          (r.status === 'yonetici_bekliyor' && r.foreman_id === r.requester_id && (!r.ustabasi_id || r.ustabasi_id === r.requester_id)));
       if (!ok) throw new Error('Bu talep artık iptal edilemez');
       Object.assign(r, { status: 'iptal' });
       return null;
@@ -360,6 +384,86 @@ function rpcRun(name: string, a: Row): any {
       if (r.requester_id === who.id) r.seen_at = nowIso();
       else if (r.foreman_id === who.id) r.foreman_seen_at = nowIso();
       else throw new Error('Talep bulunamadı');
+      return null;
+    }
+    // ---------- Mesai (veritabanındaki fonksiyonların karşılığı) ----------
+    case 'create_overtime': {
+      if (!who || who.role === 3) throw new Error('Yetkiniz yok');
+      if (a.p_end <= a.p_start) throw new Error('Bitiş saati başlangıçtan sonra olmalı');
+      if (!String(a.p_reason ?? '').trim()) throw new Error('Gerekçe yazın');
+      if (!a.p_people?.length) throw new Error('En az bir personel seçin');
+      const id = nextId('overtime_plans');
+      db.overtime_plans.push({
+        id, foreman_id: who.id, start_at: a.p_start, end_at: a.p_end, reason: String(a.p_reason).trim(),
+        project_id: a.p_project ?? null, product_id: a.p_product ?? null, work_type: a.p_work_type ?? null, status: 'personel_bekliyor', created_at: nowIso(),
+      });
+      for (const pid of a.p_people) db.overtime_members.push({ plan_id: id, personnel_id: pid, response: 'bekliyor' });
+      return id;
+    }
+    case 'respond_overtime': {
+      const p = db.overtime_plans.find((x) => x.id === a.p_plan);
+      const m = db.overtime_members.find((x) => x.plan_id === a.p_plan && x.personnel_id === who?.id);
+      if (!p || !m || p.status !== 'personel_bekliyor') throw new Error('Bu davete artık yanıt verilemez');
+      Object.assign(m, { response: a.p_accept ? 'kabul' : 'ret', responded_at: nowIso() });
+      overtimeAdvance(p);
+      return null;
+    }
+    case 'forward_overtime': {
+      const p = db.overtime_plans.find((x) => x.id === a.p_plan);
+      if (!p || !who || p.status !== 'personel_bekliyor' || (p.foreman_id !== who.id && who.role !== 1 && who.role !== 4))
+        throw new Error('Bu plan gönderilemez');
+      db.overtime_members
+        .filter((m) => m.plan_id === p.id && m.response === 'bekliyor')
+        .forEach((m) => Object.assign(m, { response: 'ret', responded_at: nowIso() }));
+      overtimeAdvance(p);
+      return null;
+    }
+    case 'decide_overtime': {
+      const p = db.overtime_plans.find((x) => x.id === a.p_plan);
+      if (!a.p_approve && !String(a.p_reason ?? '').trim()) throw new Error('Red sebebini yazın');
+      if (p && who?.role === 1 && ['ustabasi_bekliyor', 'yonetici_bekliyor'].includes(p.status))
+        Object.assign(p, { status: a.p_approve ? 'onaylandi' : 'reddedildi', admin_id: who.id, admin_at: nowIso(), reject_reason: a.p_reason ?? null });
+      else if (p && who?.role === 4 && p.status === 'ustabasi_bekliyor')
+        Object.assign(p, { status: a.p_approve ? 'yonetici_bekliyor' : 'reddedildi', ustabasi_id: who.id, ustabasi_at: nowIso(), reject_reason: a.p_reason ?? null });
+      else throw new Error('Bu mesaiyi onaylama yetkiniz yok');
+      return null;
+    }
+    case 'cancel_overtime': {
+      const p = db.overtime_plans.find((x) => x.id === a.p_plan);
+      const started = db.overtime_members.some((m) => m.plan_id === a.p_plan && m.check_in);
+      if (!p || !who || started || !['personel_bekliyor', 'ustabasi_bekliyor', 'yonetici_bekliyor', 'onaylandi'].includes(p.status) || (p.foreman_id !== who.id && who.role !== 1))
+        throw new Error('Bu mesai iptal edilemez');
+      p.status = 'iptal';
+      return null;
+    }
+    case 'overtime_check': {
+      const p = db.overtime_plans.find((x) => x.id === a.p_plan);
+      const m = db.overtime_members.find((x) => x.plan_id === a.p_plan && x.personnel_id === who?.id);
+      if (!p || !m || m.response !== 'kabul') throw new Error('Bu mesaide değilsiniz');
+      if (p.status !== 'onaylandi') throw new Error('Mesai onaylanmadı');
+      const t = Date.now();
+      if (t < new Date(p.start_at).getTime() - 3600000) throw new Error('Mesai henüz başlamadı');
+      if (!m.check_in) {
+        if (t > new Date(p.end_at).getTime()) throw new Error('Mesai süresi geçti');
+        m.check_in = nowIso();
+        return 'giris';
+      }
+      if (!m.check_out) {
+        m.check_out = nowIso();
+        return 'cikis';
+      }
+      throw new Error('Mesai çıkışı zaten yapıldı');
+    }
+    case 'close_overtime': {
+      const p = db.overtime_plans.find((x) => x.id === a.p_plan);
+      if (!p || !who || p.status !== 'onaylandi' || (p.foreman_id !== who.id && who.role !== 1 && who.role !== 4))
+        throw new Error('Bu mesai kapatılamaz');
+      for (const row of a.p_rows as Row[]) {
+        if (row.start && row.end && row.end <= row.start) throw new Error('Çıkış saati girişten sonra olmalı');
+        const m = db.overtime_members.find((x) => x.plan_id === p.id && x.personnel_id === row.personnel_id && x.response === 'kabul');
+        if (m) Object.assign(m, { final_start: row.start ?? null, final_end: row.end ?? null });
+      }
+      Object.assign(p, { status: 'kapandi', closed_at: nowIso() });
       return null;
     }
     case 'my_work_logs': {
@@ -385,7 +489,7 @@ function rpcRun(name: string, a: Row): any {
         .sort((x, y) => y.started_at.localeCompare(x.started_at));
     }
     case 'leave_balances': {
-      if (!who || who.role > 2) throw new Error('Yetkiniz yok');
+      if (!who || who.role === 3) throw new Error('Yetkiniz yok');
       const year = new Date().getFullYear();
       return db.personnel
         .filter((p) => a.p_ids.includes(p.id))
@@ -398,7 +502,7 @@ function rpcRun(name: string, a: Row): any {
             personnel_id: p.id,
             entitled: p.annual_leave_days ?? 14,
             used: sum(['onaylandi']),
-            pending: sum(['postabasi_bekliyor', 'yonetici_bekliyor']),
+            pending: sum(['postabasi_bekliyor', 'ustabasi_bekliyor', 'yonetici_bekliyor']),
           };
         });
     }
@@ -448,4 +552,5 @@ export const DEMO_USERS = [
   { id: 1, label: 'Yönetici' },
   { id: 2, label: 'Postabaşı' },
   { id: 3, label: 'Personel' },
+  { id: 9, label: 'Ustabaşı' },
 ];

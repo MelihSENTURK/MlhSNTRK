@@ -6,6 +6,7 @@ import { Badge, Body, Button, Card, Chip, ErrorText, Field, Loading, Muted, Scre
 import { formatDate, formatDateTime } from '@/lib/format';
 import { ANNUAL, fmtDays, leaveDays, loadBalances, remaining, type LeaveBalance } from '@/lib/leave';
 import { errorText, supabase } from '@/lib/supabase';
+import { loadTeams, shiftName, teamShift } from '@/lib/shifts';
 import { REQUEST_STATUS_TEXT, ROLE_NAMES, type LeaveRequest, type Personnel, type Role } from '@/lib/types';
 import { must, useLoad } from '@/lib/use-load';
 
@@ -22,6 +23,7 @@ export default function PersonelDuzenle() {
     role: 3 as Role,
     supervisor_id: null as number | null,
     shift: null as number | null,
+    team_id: null as number | null,
     is_active: true,
     annual_leave_days: '14',
   });
@@ -29,13 +31,16 @@ export default function PersonelDuzenle() {
   const [err, setErr] = useState('');
 
   const { data, loading } = useLoad(async () => {
-    const all = await must<Personnel[]>(supabase.from('personnel').select('*').order('full_name'));
-    if (!id) return { all, current: null, leaves: [] as LeaveRequest[], balance: undefined };
+    const [all, teams] = await Promise.all([
+      must<Personnel[]>(supabase.from('personnel').select('*').order('full_name')),
+      loadTeams(),
+    ]);
+    if (!id) return { all, teams, current: null, leaves: [] as LeaveRequest[], balance: undefined };
     const [leaves, balances] = await Promise.all([
       must<LeaveRequest[]>(supabase.from('leave_requests').select('*').eq('requester_id', Number(id)).order('start_at', { ascending: false })),
       loadBalances([Number(id)]),
     ]);
-    return { all, current: all.find((p) => p.id === Number(id)) ?? null, leaves, balance: balances.get(Number(id)) };
+    return { all, teams, current: all.find((p) => p.id === Number(id)) ?? null, leaves, balance: balances.get(Number(id)) };
   }, [id]);
 
   useEffect(() => {
@@ -49,6 +54,7 @@ export default function PersonelDuzenle() {
         role: c.role,
         supervisor_id: c.supervisor_id,
         shift: c.shift,
+        team_id: c.team_id ?? null,
         is_active: c.is_active,
         annual_leave_days: String(c.annual_leave_days ?? 14),
       });
@@ -72,6 +78,7 @@ export default function PersonelDuzenle() {
       role: form.role,
       supervisor_id: form.role === 3 ? form.supervisor_id : null,
       shift: form.shift,
+      team_id: form.team_id,
       is_active: form.is_active,
       annual_leave_days: leaveDaysNum,
     };
@@ -124,7 +131,7 @@ export default function PersonelDuzenle() {
 
       <Section>Yetki</Section>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        {([1, 2, 3] as Role[]).map((r) => (
+        {([1, 4, 2, 3] as Role[]).map((r) => (
           <Chip key={r} label={`${r} · ${ROLE_NAMES[r]}`} selected={form.role === r} onPress={() => set('role', r)} />
         ))}
       </View>
@@ -142,10 +149,16 @@ export default function PersonelDuzenle() {
         </>
       )}
 
-      <Section>Vardiya</Section>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        {[null, 1, 2, 3].map((s) => (
-          <Chip key={String(s)} label={s ? `${s}. vardiya` : 'Gündüz'} selected={form.shift === s} onPress={() => set('shift', s)} />
+      <Section>Ekip (vardiyası ekibe göre her hafta belirlenir)</Section>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <Chip label="Ekipsiz" selected={form.team_id === null} onPress={() => set('team_id', null)} />
+        {data?.teams.teams.map((t) => (
+          <Chip
+            key={t.id}
+            label={`${t.name} · bu hafta ${shiftName(teamShift(t, new Date(), data.teams.anchor))}`}
+            selected={form.team_id === t.id}
+            onPress={() => set('team_id', t.id)}
+          />
         ))}
       </View>
 
@@ -165,6 +178,7 @@ export default function PersonelDuzenle() {
 
 const STATUS_COLOR: Record<string, string> = {
   postabasi_bekliyor: colors.amber,
+  ustabasi_bekliyor: colors.amber,
   yonetici_bekliyor: colors.amber,
   onaylandi: colors.green,
   reddedildi: colors.red,

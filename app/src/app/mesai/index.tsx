@@ -3,7 +3,15 @@ import { Pressable, View } from 'react-native';
 
 import { Badge, Body, Button, Card, Empty, ErrorText, Loading, Muted, Screen, Section } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { OT_STATUS, loadPlans, needsClosing, planWhen, waitingFor, type PlanWithMembers } from '@/lib/overtime';
+import {
+  OT_STATUS,
+  loadPlans,
+  needsClosing,
+  planWhen,
+  planWork,
+  waitingFor,
+  type PlanWithMembers,
+} from '@/lib/overtime';
 import { useLoad } from '@/lib/use-load';
 
 /**
@@ -69,7 +77,7 @@ export function PlanRow({ p }: { p: PlanWithMembers }) {
         </View>
         <Muted>
           {p.reason}
-          {p.projects?.code ? ` · ${p.projects.code}` : ''}
+          {planWork(p) ? ` · ${planWork(p)}` : ''}
         </Muted>
         <Muted>
           {p.personnel?.full_name ?? '-'} · {accepted}/{p.members.length} kişi kabul

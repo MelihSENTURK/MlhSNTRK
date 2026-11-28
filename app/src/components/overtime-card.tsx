@@ -3,7 +3,15 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { notify } from '@/lib/confirm';
-import { OT_STATUS, hm, loadMyOvertime, planWhen, type OvertimeMember, type PlanWithMembers } from '@/lib/overtime';
+import {
+  OT_STATUS,
+  hm,
+  loadMyOvertime,
+  planWhen,
+  planWork,
+  type OvertimeMember,
+  type PlanWithMembers,
+} from '@/lib/overtime';
 import { errorText, supabase } from '@/lib/supabase';
 import { Badge, Body, Button, Card, Muted, Section, colors } from './ui';
 
@@ -50,7 +58,7 @@ export function OvertimeCard({ plans, onChange }: { plans: Mine | undefined; onC
               </View>
               <Muted>
                 {p.reason}
-                {p.projects?.code ? ` · ${p.projects.code}` : ''} · {p.personnel?.full_name}
+                {planWork(p) ? ` · ${planWork(p)}` : ''} · {p.personnel?.full_name}
               </Muted>
             </Pressable>
             {invite ? (

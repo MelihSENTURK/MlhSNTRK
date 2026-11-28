@@ -395,7 +395,7 @@ function rpcRun(name: string, a: Row): any {
       const id = nextId('overtime_plans');
       db.overtime_plans.push({
         id, foreman_id: who.id, start_at: a.p_start, end_at: a.p_end, reason: String(a.p_reason).trim(),
-        project_id: a.p_project ?? null, status: 'personel_bekliyor', created_at: nowIso(),
+        project_id: a.p_project ?? null, product_id: a.p_product ?? null, work_type: a.p_work_type ?? null, status: 'personel_bekliyor', created_at: nowIso(),
       });
       for (const pid of a.p_people) db.overtime_members.push({ plan_id: id, personnel_id: pid, response: 'bekliyor' });
       return id;

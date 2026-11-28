@@ -234,6 +234,8 @@ create table if not exists overtime_plans (
   end_at        timestamptz not null,
   reason        text not null,
   project_id    int references projects(id),
+  product_id    int references products(id),
+  work_type     text check (work_type in ('Hazırlık','Boya','Rötuş')),
   status        overtime_status not null default 'personel_bekliyor',
   ustabasi_id   int references personnel(id),
   ustabasi_at   timestamptz,
@@ -244,6 +246,9 @@ create table if not exists overtime_plans (
   created_at    timestamptz not null default now(),
   check (end_at > start_at)
 );
+
+alter table overtime_plans add column if not exists product_id int references products(id);
+alter table overtime_plans add column if not exists work_type text check (work_type in ('Hazırlık','Boya','Rötuş'));
 
 create table if not exists overtime_members (
   plan_id      bigint not null references overtime_plans(id) on delete cascade,
@@ -285,8 +290,11 @@ drop policy if exists overtime_members_read on overtime_members;
 create policy overtime_members_read on overtime_members for select to authenticated using (can_see_overtime(plan_id));
 
 -- Postabaşı (ustabaşı, yönetici) mesai planı oluşturur
+drop function if exists create_overtime(timestamptz, timestamptz, text, int, int[]);
+-- Proje, ürün ve iş türü (Hazırlık / Boya / Rötuş) isteğe bağlı; raporlarda veri olarak kullanılır
 create or replace function create_overtime(p_start timestamptz, p_end timestamptz, p_reason text,
-                                           p_project int, p_people int[])
+                                           p_project int, p_people int[],
+                                           p_product int default null, p_work_type text default null)
 returns bigint language plpgsql security definer set search_path = public as $$
 declare who personnel := me(); new_id bigint;
 begin
@@ -294,8 +302,9 @@ begin
   if p_end <= p_start then raise exception 'Bitiş saati başlangıçtan sonra olmalı'; end if;
   if coalesce(trim(p_reason), '') = '' then raise exception 'Gerekçe yazın'; end if;
   if coalesce(array_length(p_people, 1), 0) = 0 then raise exception 'En az bir personel seçin'; end if;
-  insert into overtime_plans (foreman_id, start_at, end_at, reason, project_id)
-  values (who.id, p_start, p_end, trim(p_reason), p_project) returning id into new_id;
+  insert into overtime_plans (foreman_id, start_at, end_at, reason, project_id, product_id, work_type)
+  values (who.id, p_start, p_end, trim(p_reason), p_project, p_product, nullif(p_work_type, ''))
+  returning id into new_id;
   insert into overtime_members (plan_id, personnel_id)
   select new_id, x from unnest(p_people) x join personnel p on p.id = x and p.is_active
   on conflict do nothing;
@@ -413,7 +422,7 @@ begin
   update overtime_plans set status = 'kapandi', closed_at = now() where id = p_plan;
 end $$;
 
-grant execute on function create_overtime(timestamptz, timestamptz, text, int, int[]) to authenticated;
+grant execute on function create_overtime(timestamptz, timestamptz, text, int, int[], int, text) to authenticated;
 grant execute on function respond_overtime(bigint, boolean) to authenticated;
 grant execute on function forward_overtime(bigint) to authenticated;
 grant execute on function decide_overtime(bigint, boolean, text) to authenticated;
@@ -423,8 +432,9 @@ grant execute on function close_overtime(bigint, jsonb) to authenticated;
 revoke execute on function overtime_advance(bigint) from public, anon, authenticated;
 
 -- Rapor görünümü (Power BI / Excel): kapanan mesailerde kişi bazında onaylı süre ve tür
-create or replace view v_overtime with (security_invoker = true) as
-select p.id as plan_id, p.start_at, p.end_at, p.reason, pr.code as project_code,
+drop view if exists v_overtime;
+create view v_overtime with (security_invoker = true) as
+select p.id as plan_id, p.start_at, p.end_at, p.reason, pr.code as project_code, pd.name as product, p.work_type,
        f.full_name as foreman, m.personnel_id, ps.full_name, ps.department,
        overtime_kind(coalesce(m.final_start, p.start_at)) as kind,
        m.final_start, m.final_end,
@@ -434,4 +444,5 @@ select p.id as plan_id, p.start_at, p.end_at, p.reason, pr.code as project_code,
   join personnel ps on ps.id = m.personnel_id
   join personnel f on f.id = p.foreman_id
   left join projects pr on pr.id = p.project_id
+  left join products pd on pd.id = p.product_id
  where p.status = 'kapandi' and m.final_start is not null and m.final_end is not null;

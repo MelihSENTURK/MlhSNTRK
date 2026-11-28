@@ -30,6 +30,7 @@ import {
   needsClosing,
   overtimeKind,
   planWhen,
+  planWork,
   waitingFor,
   type PlanWithMembers,
 } from '@/lib/overtime';
@@ -88,7 +89,7 @@ export default function MesaiDetay() {
         <Muted>
           {overtimeKind(p.start_at, data!.hol)} mesaisi ·{' '}
           {formatMinutes((new Date(p.end_at).getTime() - new Date(p.start_at).getTime()) / 60000)}
-          {p.projects?.code ? ` · ${p.projects.code}` : ''}
+          {planWork(p) ? ` · ${planWork(p)}` : ''}
         </Muted>
         <Body>{p.reason}</Body>
         <Muted>
@@ -230,9 +231,9 @@ type Row = {
   ci: string | null;
   co: string | null;
 };
-const Q = 15 * 60000;
+const Q = 5 * 60000;
 
-/** Kapanış: kabul eden her kişi için başlangıç / bitiş (±15 dk) veya "gelmedi" */
+/** Kapanış: kabul eden her kişi için başlangıç / bitiş (±5 dk) veya "gelmedi" */
 function CloseForm({ p, onDone }: { p: PlanWithMembers; onDone: () => void }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [busy, setBusy] = useState(false);
@@ -278,13 +279,13 @@ function CloseForm({ p, onDone }: { p: PlanWithMembers; onDone: () => void }) {
         <Muted>{label}</Muted>
       </View>
       <Pressable onPress={() => on(v - Q)} style={adj}>
-        <Text style={adjText}>−15</Text>
+        <Text style={adjText}>−5</Text>
       </Pressable>
       <Text style={{ fontWeight: '800', fontSize: 16, color: colors.text, minWidth: 48, textAlign: 'center' }}>
         {hm(new Date(v).toISOString())}
       </Text>
       <Pressable onPress={() => on(v + Q)} style={adj}>
-        <Text style={adjText}>+15</Text>
+        <Text style={adjText}>+5</Text>
       </Pressable>
     </View>
   );

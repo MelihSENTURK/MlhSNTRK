@@ -248,13 +248,13 @@ export function seed(): Record<string, Row[]> {
   const toSat = (6 - new Date(now).getDay() + 7) % 7;
   const overtime_plans: Row[] = [
     // Şu an devam eden, onaylı mesai (personel giriş yapabilir)
-    { id: 1, foreman_id: 2, start_at: ago(30), end_at: ago(-210), reason: 'DS26-1110 teslim öncesi astar', project_id: 1, status: 'onaylandi', ustabasi_id: 9, ustabasi_at: ago(1500), admin_id: 1, admin_at: ago(1400), created_at: ago(2000) },
+    { id: 1, foreman_id: 2, start_at: ago(30), end_at: ago(-210), reason: 'DS26-1110 teslim öncesi astar', project_id: 1, product_id: 1, work_type: 'Boya', status: 'onaylandi', ustabasi_id: 9, ustabasi_at: ago(1500), admin_id: 1, admin_at: ago(1400), created_at: ago(2000) },
     // Pazar 08-16, ustabaşı onayında
     { id: 2, foreman_id: 2, start_at: at(toSat + 1, 8), end_at: at(toSat + 1, 16), reason: 'Haftalık Pazar mesaisi (1. vardiya ekibi)', project_id: null, status: 'ustabasi_bekliyor', created_at: ago(300) },
     // Gelecek Cumartesi 16-20, personel yanıtı bekleniyor
-    { id: 3, foreman_id: 2, start_at: at(toSat + 7, 16), end_at: at(toSat + 7, 20), reason: 'Cumartesi akşam mesaisi', project_id: 2, status: 'personel_bekliyor', created_at: ago(60) },
+    { id: 3, foreman_id: 2, start_at: at(toSat + 7, 16), end_at: at(toSat + 7, 20), reason: 'Cumartesi akşam mesaisi', project_id: 2, work_type: 'Hazırlık', status: 'personel_bekliyor', created_at: ago(60) },
     // Dün bitti, postabaşı kapanışı bekleniyor
-    { id: 4, foreman_id: 2, start_at: at(-1, 16), end_at: at(-1, 20), reason: 'Kapak sonkat yetiştirme', project_id: 1, status: 'onaylandi', ustabasi_id: 9, admin_id: 1, admin_at: ago(3000), created_at: ago(4000) },
+    { id: 4, foreman_id: 2, start_at: at(-1, 16), end_at: at(-1, 20), reason: 'Kapak sonkat yetiştirme', project_id: 1, product_id: 2, work_type: 'Boya', status: 'onaylandi', ustabasi_id: 9, admin_id: 1, admin_at: ago(3000), created_at: ago(4000) },
     // Geçen hafta kapandı
     { id: 5, foreman_id: 2, start_at: at(toSat - 7, 16), end_at: at(toSat - 7, 20), reason: 'Cumartesi mesaisi', project_id: 1, status: 'kapandi', ustabasi_id: 9, admin_id: 1, closed_at: at(toSat - 7, 21), created_at: at(toSat - 10, 9) },
   ];

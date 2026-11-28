@@ -19,6 +19,8 @@ export type OvertimePlan = {
   end_at: string;
   reason: string;
   project_id: number | null;
+  product_id: number | null;
+  work_type: string | null;
   status: OvertimeStatus;
   ustabasi_id: number | null;
   ustabasi_at: string | null;
@@ -28,6 +30,7 @@ export type OvertimePlan = {
   closed_at: string | null;
   created_at: string;
   projects?: { code: string } | null;
+  products?: { name: string } | null;
   personnel?: { full_name: string } | null; // planlayan postabaşı
 };
 
@@ -57,7 +60,7 @@ export const OT_STATUS: Record<OvertimeStatus, { text: string; color: string }> 
 
 export const RESPONSE_TEXT = { bekliyor: 'Yanıt bekleniyor', kabul: 'Kabul etti', ret: 'Katılmıyor' };
 
-const PLAN_SEL = '*, projects(code), personnel!overtime_plans_foreman_id_fkey(full_name)';
+const PLAN_SEL = '*, projects(code), products(name), personnel!overtime_plans_foreman_id_fkey(full_name)';
 const MEMBER_SEL = '*, personnel(full_name, department)';
 
 /** Planlar ve katılımcıları (iki ayrı sorgu; plan_id ile birleştirilir) */
@@ -133,3 +136,7 @@ export function waitingFor(p: OvertimePlan, me: Personnel) {
 
 /** Postabaşının kapatması gereken mesai: onaylanmış ve bitiş saati geçmiş */
 export const needsClosing = (p: OvertimePlan) => p.status === 'onaylandi' && new Date(p.end_at).getTime() < Date.now();
+
+/** "DS26-1110 · Kazan · Boya" (boş alanlar atlanır) */
+export const planWork = (p: OvertimePlan) =>
+  [p.projects?.code, p.products?.name, p.work_type].filter(Boolean).join(' · ');

@@ -10,6 +10,7 @@ import { errorText, supabase } from '@/lib/supabase';
 import type { Personnel, Project } from '@/lib/types';
 import { must, useLoad } from '@/lib/use-load';
 
+const WORK_TYPES = ['Hazırlık', 'Boya', 'Rötuş'];
 const DAY_NAMES = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
 
 /**
@@ -33,19 +34,27 @@ export default function YeniMesai() {
   const [hours, setHours] = useState(4);
   const [reason, setReason] = useState('');
   const [project, setProject] = useState<number | null>(null);
+  const [product, setProduct] = useState<number | null>(null);
+  const [workType, setWorkType] = useState<string | null>(null);
   const [people, setPeople] = useState<number[]>([]);
   const [showAll, setShowAll] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
   const { data, loading } = useLoad(async () => {
-    const [all, projects, info, hol] = await Promise.all([
+    const [all, projects, steps, info, hol] = await Promise.all([
       must<Personnel[]>(supabase.from('personnel').select('*').eq('is_active', true).order('full_name')),
       must<Project[]>(supabase.from('projects').select('*').eq('status', 'acik').order('code')),
+      must<{ project_id: number; product_id: number; status: string; products: { name: string } | null }[]>(
+        supabase.from('project_steps').select('project_id, product_id, status, products(name)'),
+      ),
       loadTeams(),
       loadHolidays(),
     ]);
-    return { all, projects, info, hol: new Set(hol.map((h) => h.day)) };
+    // Devam eden (aktif adımı olan) projeler önce
+    const active = new Set(steps.filter((x) => x.status === 'aktif').map((x) => x.project_id));
+    projects.sort((a, b) => Number(active.has(b.id)) - Number(active.has(a.id)));
+    return { all, projects, steps, active, info, hol: new Set(hol.map((h) => h.day)) };
   }, []);
 
   const start = new Date(days[day]);
@@ -60,17 +69,25 @@ export default function YeniMesai() {
   const list = showAll ? workers : mine;
   const shiftOf = (p: Personnel) => personShift(p, start, data.info);
 
-  /** Hazır şablon: en yakın Cumartesi / Pazar, o vardiyadaki kişiler seçili gelir */
-  function preset(dow: number, h: number, len: number, shift: number) {
-    const i = days.findIndex((d) => d.getDay() === dow);
+  /**
+   * Hazır şablon: seçili günde (Pazar şablonu en yakın Pazar) saatleri ayarlar ve mesaiye kalacak vardiyayı seçer.
+   * 16-20: o günün 2. vardiyası (ve gündüz ekibi); 00-04: önceki akşamın 3. vardiyası; Pazar 08-16: o haftanın 1. vardiyası.
+   */
+  function preset(h: number, len: number, shift: number, sunday?: boolean) {
+    const i = sunday ? days.findIndex((d) => d.getDay() === 0) : day;
     setDay(i);
     setHour(h);
     setHours(len);
     const d = new Date(days[i]);
     d.setHours(h);
+    if (h === 0) d.setHours(-1); // 00-04: önceki günün 16-24 vardiyası devam eder
     setPeople(mine.filter((p) => personShift(p, d, data!.info) === shift).map((p) => p.id));
-    if (!reason) setReason(dow === 0 ? 'Pazar mesaisi' : 'Cumartesi akşam mesaisi');
   }
+  const products = [
+    ...new Map(
+      data.steps.filter((x) => x.project_id === project).map((x) => [x.product_id, x.products?.name ?? '']),
+    ).entries(),
+  ];
 
   async function send() {
     setErr('');
@@ -81,6 +98,8 @@ export default function YeniMesai() {
       p_reason: reason,
       p_project: project,
       p_people: people,
+      p_product: product,
+      p_work_type: workType,
     });
     setBusy(false);
     if (error) return setErr(errorText(error));
@@ -93,8 +112,9 @@ export default function YeniMesai() {
     <Screen>
       <Section>Hazır şablon</Section>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        <Chip label="Cumartesi 16:00-20:00 (2. vardiya)" onPress={() => preset(6, 16, 4, 2)} />
-        <Chip label="Pazar 08:00-16:00 (1. vardiya)" onPress={() => preset(0, 8, 8, 1)} />
+        <Chip label="16:00-20:00 (2. vardiya)" onPress={() => preset(16, 4, 2)} />
+        <Chip label="00:00-04:00 (3. vardiya)" onPress={() => preset(0, 4, 3)} />
+        <Chip label="Pazar 08:00-16:00 (1. vardiya)" onPress={() => preset(8, 8, 1, true)} />
       </View>
 
       <Section>Gün</Section>
@@ -130,13 +150,40 @@ export default function YeniMesai() {
         value={reason}
         onChangeText={setReason}
         placeholder="Örn. DS26-1110 teslim öncesi sonkat"
+        multiline
+        numberOfLines={4}
+        style={{ minHeight: 100, textAlignVertical: 'top' }}
       />
 
-      <Section>Proje (isteğe bağlı)</Section>
+      <Section>Proje (isteğe bağlı · ● devam eden)</Section>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        <Chip label="Proje yok" selected={project === null} onPress={() => setProject(null)} />
+        <Chip label="Proje yok" selected={project === null} onPress={() => (setProject(null), setProduct(null))} />
         {data.projects.map((p) => (
-          <Chip key={p.id} label={p.code} selected={project === p.id} onPress={() => setProject(p.id)} />
+          <Chip
+            key={p.id}
+            label={`${data.active.has(p.id) ? '● ' : ''}${p.code}`}
+            selected={project === p.id}
+            onPress={() => (setProject(p.id), setProduct(null))}
+          />
+        ))}
+      </View>
+
+      {project !== null && products.length > 0 && (
+        <>
+          <Section>Ürün</Section>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <Chip label="Tümü" selected={product === null} onPress={() => setProduct(null)} />
+            {products.map(([id, name]) => (
+              <Chip key={id} label={name} selected={product === id} onPress={() => setProduct(id)} />
+            ))}
+          </View>
+        </>
+      )}
+
+      <Section>İş türü (isteğe bağlı)</Section>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {WORK_TYPES.map((t) => (
+          <Chip key={t} label={t} selected={workType === t} onPress={() => setWorkType(workType === t ? null : t)} />
         ))}
       </View>
 
@@ -186,6 +233,13 @@ export default function YeniMesai() {
         <Muted>
           {overtimeKind(start.toISOString(), data.hol)} mesaisi · {hours} saat · {people.length} kişi
         </Muted>
+        {(project !== null || workType) && (
+          <Muted>
+            {[data.projects.find((p) => p.id === project)?.code, products.find(([id]) => id === product)?.[1], workType]
+              .filter(Boolean)
+              .join(' · ')}
+          </Muted>
+        )}
         <Muted>Önce seçilen personelin kabulüne, sonra ustabaşı ve yönetici onayına gider.</Muted>
       </Card>
       <ErrorText>{err}</ErrorText>

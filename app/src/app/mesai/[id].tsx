@@ -35,7 +35,8 @@ import {
   type PlanWithMembers,
 } from '@/lib/overtime';
 import { errorText, supabase } from '@/lib/supabase';
-import { useLoad } from '@/lib/use-load';
+import type { Personnel } from '@/lib/types';
+import { must, useLoad } from '@/lib/use-load';
 
 /** Mesai planının ayrıntısı: katılımcılar, onay adımları, giriş / çıkış ve postabaşının kapanışı. */
 export default function MesaiDetay() {
@@ -61,6 +62,10 @@ export default function MesaiDetay() {
   const planner = p.foreman_id === me.id || me.role === 1 || me.role === 4;
   const mine = p.members.find((m) => m.personnel_id === me.id);
   const started = Date.now() >= new Date(p.start_at).getTime();
+  // Mesai bitmeden ve kapanmadan personel eklenip çıkarılabilir
+  const editable =
+    ['personel_bekliyor', 'ustabasi_bekliyor', 'yonetici_bekliyor', 'onaylandi'].includes(p.status) &&
+    new Date(p.end_at).getTime() > Date.now();
   const anyIn = p.members.some((m) => m.check_in);
   const cancellable =
     (p.foreman_id === me.id || me.role === 1) &&
@@ -102,7 +107,7 @@ export default function MesaiDetay() {
       </Card>
 
       {/* Personel: davete yanıt ve mesai giriş / çıkış */}
-      {mine && p.status === 'personel_bekliyor' && mine.response === 'bekliyor' && (
+      {mine && editable && mine.response === 'bekliyor' && (
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <Button
             title="Kabul ediyorum"
@@ -135,8 +140,10 @@ export default function MesaiDetay() {
           <View
             key={m.personnel_id}
             style={{ gap: 2, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border, paddingTop: i ? 8 : 0 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-              <Body bold>{m.personnel?.full_name}</Body>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <View style={{ flex: 1 }}>
+                <Body bold>{m.personnel?.full_name}</Body>
+              </View>
               <Text
                 style={{
                   color: m.response === 'kabul' ? colors.green : m.response === 'ret' ? colors.red : colors.amber,
@@ -144,6 +151,33 @@ export default function MesaiDetay() {
                 }}>
                 {RESPONSE_TEXT[m.response]}
               </Text>
+              {planner && editable && !m.check_in && (
+                <Pressable
+                  accessibilityLabel={`${m.personnel?.full_name} mesaiden çıkar`}
+                  disabled={busy === `rm${m.personnel_id}`}
+                  onPress={async () => {
+                    if (
+                      await confirm(
+                        'Mesaiden çıkarılsın mı?',
+                        `${m.personnel?.full_name} bu mesaiden çıkarılacak.`,
+                        'Çıkar',
+                      )
+                    )
+                      rpc(`rm${m.personnel_id}`, 'remove_overtime_member', {
+                        p_plan: p.id,
+                        p_personnel: m.personnel_id,
+                      });
+                  }}
+                  style={{
+                    borderWidth: 1,
+                    borderColor: colors.red,
+                    borderRadius: 8,
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                  }}>
+                  <Text style={{ color: colors.red, fontWeight: '700' }}>Çıkar</Text>
+                </Pressable>
+              )}
             </View>
             {m.response === 'kabul' && (m.check_in || m.check_out) && (
               <Muted>
@@ -160,6 +194,10 @@ export default function MesaiDetay() {
           </View>
         ))}
       </Card>
+
+      {planner && editable && (
+        <AddMember planId={p.id} members={p.members.map((m) => m.personnel_id)} onDone={reload} />
+      )}
 
       {/* Postabaşı: yanıt vermeyenleri beklemeden onaya gönder */}
       {planner && p.status === 'personel_bekliyor' && (
@@ -328,3 +366,55 @@ const adj = {
   paddingVertical: 6,
 } as const;
 const adjText = { color: colors.blue, fontWeight: '700' } as const;
+
+/** Plana personel ekleme: aktif personelden seçilir, eklenen kişinin kabulü beklenir */
+function AddMember({ planId, members, onDone }: { planId: number; members: number[]; onDone: () => void }) {
+  const { me } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState<number | null>(null);
+  const { data } = useLoad(
+    async () =>
+      open ? must<Personnel[]>(supabase.from('personnel').select('*').eq('is_active', true).order('full_name')) : null,
+    [open],
+  );
+  if (!open) return <Button title="+ Personel ekle" kind="secondary" onPress={() => setOpen(true)} />;
+  const list = (data ?? []).filter((x) => !members.includes(x.id) && (x.role === 3 || x.id === me?.id));
+  async function add(id: number) {
+    setBusy(id);
+    const { error } = await supabase.rpc('add_overtime_member', { p_plan: planId, p_personnel: id });
+    setBusy(null);
+    if (error) return notify('Eklenemedi', errorText(error));
+    onDone();
+  }
+  return (
+    <Card style={{ gap: 0, paddingVertical: 4 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8 }}>
+        <View style={{ flex: 1 }}>
+          <Body bold>Personel ekle</Body>
+          <Muted>Eklenen kişiye davet gider, kabul edince mesaiye dahil olur.</Muted>
+        </View>
+        <Button title="Kapat" kind="ghost" onPress={() => setOpen(false)} />
+      </View>
+      {!data && <Muted>Yükleniyor…</Muted>}
+      {data && list.length === 0 && <Muted>Eklenecek personel yok.</Muted>}
+      {list.map((x) => (
+        <View
+          key={x.id}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 10,
+            paddingVertical: 8,
+            borderTopWidth: 1,
+            borderTopColor: colors.border,
+          }}>
+          <View style={{ flex: 1 }}>
+            <Body>{x.full_name}</Body>
+            <Muted>{[x.department, x.title].filter(Boolean).join(' · ') || '-'}</Muted>
+          </View>
+          <Button title="Ekle" kind="success" loading={busy === x.id} onPress={() => add(x.id)} />
+        </View>
+      ))}
+    </Card>
+  );
+}

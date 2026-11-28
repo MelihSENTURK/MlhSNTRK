@@ -15,6 +15,7 @@ import {
 import { errorText, supabase } from '@/lib/supabase';
 import { Badge, Body, Button, Card, Muted, Section, colors } from './ui';
 
+const OPEN = ['personel_bekliyor', 'ustabasi_bekliyor', 'yonetici_bekliyor', 'onaylandi'];
 type Mine = Awaited<ReturnType<typeof loadMyOvertime>>;
 
 /** Personel ana ekranı: mesai davetleri (kabul / ret) ve onaylı mesaide giriş / çıkış */
@@ -23,7 +24,7 @@ export function OvertimeCard({ plans, onChange }: { plans: Mine | undefined; onC
   const now = Date.now();
   const list = (plans ?? []).filter(
     (p) =>
-      (p.status === 'personel_bekliyor' && p.mine.response === 'bekliyor') ||
+      (OPEN.includes(p.status) && p.mine.response === 'bekliyor' && new Date(p.end_at).getTime() > now) ||
       (p.status === 'onaylandi' &&
         p.mine.response === 'kabul' &&
         !p.mine.check_out &&
@@ -43,7 +44,7 @@ export function OvertimeCard({ plans, onChange }: { plans: Mine | undefined; onC
     <>
       <Section>Mesai</Section>
       {list.map((p) => {
-        const invite = p.status === 'personel_bekliyor';
+        const invite = p.mine.response === 'bekliyor';
         return (
           <Card
             key={p.id}

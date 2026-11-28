@@ -331,7 +331,10 @@ declare n int;
 begin
   update overtime_members m set response = case when p_accept then 'kabul' else 'ret' end, responded_at = now()
    where m.plan_id = p_plan and m.personnel_id = (me()).id
-     and exists (select 1 from overtime_plans p where p.id = p_plan and p.status = 'personel_bekliyor');
+     and m.response = 'bekliyor'
+     and exists (select 1 from overtime_plans p where p.id = p_plan
+                   and p.status in ('personel_bekliyor','ustabasi_bekliyor','yonetici_bekliyor','onaylandi')
+                   and p.end_at > now());
   get diagnostics n = row_count;
   if n = 0 then raise exception 'Bu davete artık yanıt verilemez'; end if;
   perform overtime_advance(p_plan);
@@ -347,6 +350,38 @@ begin
     raise exception 'Bu plan gönderilemez';
   end if;
   update overtime_members set response = 'ret', responded_at = now() where plan_id = p_plan and response = 'bekliyor';
+  perform overtime_advance(p_plan);
+end $$;
+
+-- Planlayan (veya ustabaşı / yönetici) mesai kapanmadan personel ekler; eklenen kişinin kabulü beklenir
+create or replace function add_overtime_member(p_plan bigint, p_personnel int) returns void
+language plpgsql security definer set search_path = public as $$
+declare who personnel := me();
+begin
+  if not exists (select 1 from overtime_plans where id = p_plan
+                   and status in ('personel_bekliyor','ustabasi_bekliyor','yonetici_bekliyor','onaylandi')
+                   and end_at > now() and (foreman_id = who.id or who.role in (1,4))) then
+    raise exception 'Bu mesaiye personel eklenemez';
+  end if;
+  if not exists (select 1 from personnel where id = p_personnel and is_active) then raise exception 'Personel bulunamadı'; end if;
+  insert into overtime_members (plan_id, personnel_id) values (p_plan, p_personnel)
+  on conflict (plan_id, personnel_id) do update set response = 'bekliyor', responded_at = null
+   where overtime_members.response = 'ret';
+end $$;
+
+-- Planlayan, mesaiye giriş yapmamış bir kişiyi plandan çıkarır
+create or replace function remove_overtime_member(p_plan bigint, p_personnel int) returns void
+language plpgsql security definer set search_path = public as $$
+declare who personnel := me(); n int;
+begin
+  if not exists (select 1 from overtime_plans where id = p_plan
+                   and status in ('personel_bekliyor','ustabasi_bekliyor','yonetici_bekliyor','onaylandi')
+                   and (foreman_id = who.id or who.role in (1,4))) then
+    raise exception 'Bu mesaiden personel çıkarılamaz';
+  end if;
+  delete from overtime_members where plan_id = p_plan and personnel_id = p_personnel and check_in is null;
+  get diagnostics n = row_count;
+  if n = 0 then raise exception 'Mesaiye giriş yapmış personel çıkarılamaz'; end if;
   perform overtime_advance(p_plan);
 end $$;
 
@@ -427,6 +462,8 @@ grant execute on function respond_overtime(bigint, boolean) to authenticated;
 grant execute on function forward_overtime(bigint) to authenticated;
 grant execute on function decide_overtime(bigint, boolean, text) to authenticated;
 grant execute on function cancel_overtime(bigint) to authenticated;
+grant execute on function add_overtime_member(bigint, int) to authenticated;
+grant execute on function remove_overtime_member(bigint, int) to authenticated;
 grant execute on function overtime_check(bigint) to authenticated;
 grant execute on function close_overtime(bigint, jsonb) to authenticated;
 revoke execute on function overtime_advance(bigint) from public, anon, authenticated;

@@ -18,17 +18,14 @@ import { Badge, Body, Button, Card, Muted, Section, colors } from './ui';
 const OPEN = ['personel_bekliyor', 'ustabasi_bekliyor', 'yonetici_bekliyor', 'onaylandi'];
 type Mine = Awaited<ReturnType<typeof loadMyOvertime>>;
 
-/** Personel ana ekranı: mesai davetleri (kabul / ret) ve onaylı mesaide giriş / çıkış */
+/** Personel ana ekranı: mesai davetleri (kabul / ret) ve yaklaşan onaylı mesailer (saatleri postabaşı onaylar) */
 export function OvertimeCard({ plans, onChange }: { plans: Mine | undefined; onChange: () => void }) {
   const [busy, setBusy] = useState('');
   const now = Date.now();
   const list = (plans ?? []).filter(
     (p) =>
       (OPEN.includes(p.status) && p.mine.response === 'bekliyor' && new Date(p.end_at).getTime() > now) ||
-      (p.status === 'onaylandi' &&
-        p.mine.response === 'kabul' &&
-        !p.mine.check_out &&
-        (p.mine.check_in || new Date(p.end_at).getTime() > now)),
+      (p.status === 'onaylandi' && p.mine.response === 'kabul' && new Date(p.end_at).getTime() > now),
   );
   if (!list.length) return null;
 
@@ -80,50 +77,15 @@ export function OvertimeCard({ plans, onChange }: { plans: Mine | undefined; onC
                 />
               </View>
             ) : (
-              <CheckButton
-                p={p}
-                m={p.mine}
-                busy={busy === `c${p.id}`}
-                onPress={() => rpc(`c${p.id}`, 'overtime_check', { p_plan: p.id })}
-              />
+              <Muted>
+                {p.started_at
+                  ? `Mesai başladı${p.mine.final_start ? `, başlangıcınız ${hm(p.mine.final_start)}` : ''}. Çıkışı postabaşı onaylayacak.`
+                  : 'Giriş ve çıkış saatlerinizi postabaşı onaylayacak.'}
+              </Muted>
             )}
           </Card>
         );
       })}
     </>
-  );
-}
-
-/** Personelin mesai giriş / çıkış butonu (normal iş kaydından ayrı) */
-export function CheckButton({
-  p,
-  m,
-  busy,
-  onPress,
-}: {
-  p: PlanWithMembers;
-  m: OvertimeMember;
-  busy: boolean;
-  onPress: () => void;
-}) {
-  if (p.status !== 'onaylandi' || m.response !== 'kabul') return null;
-  if (m.check_out)
-    return (
-      <Muted>
-        Mesai giriş {hm(m.check_in)} · çıkış {hm(m.check_out)}. Postabaşı kapanışı bekleniyor.
-      </Muted>
-    );
-  const t = Date.now();
-  const opens = new Date(p.start_at).getTime() - 3600000;
-  if (!m.check_in && t > new Date(p.end_at).getTime()) return <Muted>Mesaiye giriş yapılmadı.</Muted>;
-  if (t < opens) return <Muted>Mesai girişi {hm(new Date(opens).toISOString())} itibarıyla açılır.</Muted>;
-  return (
-    <Button
-      title={m.check_in ? `Mesai çıkışı yap (giriş ${hm(m.check_in)})` : 'Mesaiye giriş yap'}
-      kind={m.check_in ? 'danger' : 'success'}
-      big
-      loading={busy}
-      onPress={onPress}
-    />
   );
 }

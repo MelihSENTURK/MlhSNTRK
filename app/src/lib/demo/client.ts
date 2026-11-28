@@ -412,7 +412,7 @@ function rpcRun(name: string, a: Row): any {
     }
     case 'add_overtime_member': {
       const p = db.overtime_plans.find((x) => x.id === a.p_plan);
-      if (!p || !who || !OPEN_OT.includes(p.status) || p.end_at <= nowIso() || (p.foreman_id !== who.id && who.role !== 1 && who.role !== 4))
+      if (!p || !who || !OPEN_OT.includes(p.status) || p.started_at || p.end_at <= nowIso() || (p.foreman_id !== who.id && who.role !== 1 && who.role !== 4))
         throw new Error('Bu mesaiye personel eklenemez');
       const m = db.overtime_members.find((x) => x.plan_id === p.id && x.personnel_id === a.p_personnel);
       if (!m) db.overtime_members.push({ plan_id: p.id, personnel_id: a.p_personnel, response: 'bekliyor' });
@@ -421,10 +421,10 @@ function rpcRun(name: string, a: Row): any {
     }
     case 'remove_overtime_member': {
       const p = db.overtime_plans.find((x) => x.id === a.p_plan);
-      if (!p || !who || !OPEN_OT.includes(p.status) || (p.foreman_id !== who.id && who.role !== 1 && who.role !== 4))
+      if (!p || !who || !OPEN_OT.includes(p.status) || p.started_at || (p.foreman_id !== who.id && who.role !== 1 && who.role !== 4))
         throw new Error('Bu mesaiden personel çıkarılamaz');
-      const i = db.overtime_members.findIndex((x) => x.plan_id === p.id && x.personnel_id === a.p_personnel && !x.check_in);
-      if (i < 0) throw new Error('Mesaiye giriş yapmış personel çıkarılamaz');
+      const i = db.overtime_members.findIndex((x) => x.plan_id === p.id && x.personnel_id === a.p_personnel);
+      if (i < 0) throw new Error('Personel bu mesaide değil');
       db.overtime_members.splice(i, 1);
       if (p.status === 'personel_bekliyor') overtimeAdvance(p);
       return null;
@@ -451,33 +451,26 @@ function rpcRun(name: string, a: Row): any {
     }
     case 'cancel_overtime': {
       const p = db.overtime_plans.find((x) => x.id === a.p_plan);
-      const started = db.overtime_members.some((m) => m.plan_id === a.p_plan && m.check_in);
+      const started = !!p?.started_at;
       if (!p || !who || started || !['personel_bekliyor', 'ustabasi_bekliyor', 'yonetici_bekliyor', 'onaylandi'].includes(p.status) || (p.foreman_id !== who.id && who.role !== 1))
         throw new Error('Bu mesai iptal edilemez');
       p.status = 'iptal';
       return null;
     }
-    case 'overtime_check': {
+    case 'start_overtime': {
       const p = db.overtime_plans.find((x) => x.id === a.p_plan);
-      const m = db.overtime_members.find((x) => x.plan_id === a.p_plan && x.personnel_id === who?.id);
-      if (!p || !m || m.response !== 'kabul') throw new Error('Bu mesaide değilsiniz');
-      if (p.status !== 'onaylandi') throw new Error('Mesai onaylanmadı');
-      const t = Date.now();
-      if (t < new Date(p.start_at).getTime() - 3600000) throw new Error('Mesai henüz başlamadı');
-      if (!m.check_in) {
-        if (t > new Date(p.end_at).getTime()) throw new Error('Mesai süresi geçti');
-        m.check_in = nowIso();
-        return 'giris';
+      if (!p || !who || p.status !== 'onaylandi' || p.started_at || Date.now() < new Date(p.start_at).getTime() - 3600000 || (p.foreman_id !== who.id && who.role !== 1 && who.role !== 4))
+        throw new Error('Bu mesai başlatılamaz');
+      for (const row of a.p_rows as Row[]) {
+        const m = db.overtime_members.find((x) => x.plan_id === p.id && x.personnel_id === row.personnel_id && x.response === 'kabul');
+        if (m) Object.assign(m, { final_start: row.start ?? null, final_end: null });
       }
-      if (!m.check_out) {
-        m.check_out = nowIso();
-        return 'cikis';
-      }
-      throw new Error('Mesai çıkışı zaten yapıldı');
+      p.started_at = nowIso();
+      return null;
     }
     case 'close_overtime': {
       const p = db.overtime_plans.find((x) => x.id === a.p_plan);
-      if (!p || !who || p.status !== 'onaylandi' || (p.foreman_id !== who.id && who.role !== 1 && who.role !== 4))
+      if (!p || !who || p.status !== 'onaylandi' || !p.started_at || (p.foreman_id !== who.id && who.role !== 1 && who.role !== 4))
         throw new Error('Bu mesai kapatılamaz');
       for (const row of a.p_rows as Row[]) {
         if (row.start && row.end && row.end <= row.start) throw new Error('Çıkış saati girişten sonra olmalı');

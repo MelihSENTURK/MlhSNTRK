@@ -86,3 +86,22 @@ drop function if exists overtime_check(bigint);
 
 grant execute on function start_overtime(bigint, jsonb) to authenticated;
 grant execute on function close_overtime(bigint, jsonb) to authenticated;
+
+-- Gerekçe isteğe bağlı (boşsa '' kaydedilir)
+create or replace function create_overtime(p_start timestamptz, p_end timestamptz, p_reason text,
+                                           p_project int, p_people int[],
+                                           p_product int default null, p_work_type text default null)
+returns bigint language plpgsql security definer set search_path = public as $$
+declare who personnel := me(); new_id bigint;
+begin
+  if who.role not in (1,2,4) then raise exception 'Yetkiniz yok'; end if;
+  if p_end <= p_start then raise exception 'Bitiş saati başlangıçtan sonra olmalı'; end if;
+  if coalesce(array_length(p_people, 1), 0) = 0 then raise exception 'En az bir personel seçin'; end if;
+  insert into overtime_plans (foreman_id, start_at, end_at, reason, project_id, product_id, work_type)
+  values (who.id, p_start, p_end, coalesce(trim(p_reason), ''), p_project, p_product, nullif(p_work_type, ''))
+  returning id into new_id;
+  insert into overtime_members (plan_id, personnel_id)
+  select new_id, x from unnest(p_people) x join personnel p on p.id = x and p.is_active
+  on conflict do nothing;
+  return new_id;
+end $$;

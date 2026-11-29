@@ -391,11 +391,10 @@ function rpcRun(name: string, a: Row): any {
     case 'create_overtime': {
       if (!who || who.role === 3) throw new Error('Yetkiniz yok');
       if (a.p_end <= a.p_start) throw new Error('Bitiş saati başlangıçtan sonra olmalı');
-      if (!String(a.p_reason ?? '').trim()) throw new Error('Gerekçe yazın');
       if (!a.p_people?.length) throw new Error('En az bir personel seçin');
       const id = nextId('overtime_plans');
       db.overtime_plans.push({
-        id, foreman_id: who.id, start_at: a.p_start, end_at: a.p_end, reason: String(a.p_reason).trim(),
+        id, foreman_id: who.id, start_at: a.p_start, end_at: a.p_end, reason: String(a.p_reason ?? '').trim(),
         project_id: a.p_project ?? null, product_id: a.p_product ?? null, work_type: a.p_work_type ?? null, status: 'personel_bekliyor', created_at: nowIso(),
       });
       for (const pid of a.p_people) db.overtime_members.push({ plan_id: id, personnel_id: pid, response: 'bekliyor' });

@@ -25,6 +25,7 @@ import {
   needsForeman,
   needsStart,
   planWhen,
+  planDesc,
   planWork,
   waitingFor,
   type PlanWithMembers,
@@ -96,10 +97,7 @@ export function PlanRow({ p }: { p: PlanWithMembers }) {
           <Body bold>{planWhen(p)}</Body>
           <Badge label={badge.text} color={badge.color} />
         </View>
-        <Muted>
-          {p.reason}
-          {planWork(p) ? ` · ${planWork(p)}` : ''}
-        </Muted>
+        <Muted>{planDesc(p) || 'Gerekçe yok'}</Muted>
         <Muted>
           {p.personnel?.full_name ?? '-'} · {accepted}/{p.members.length} kişi kabul
         </Muted>

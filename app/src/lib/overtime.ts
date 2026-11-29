@@ -147,3 +147,6 @@ export const needsForeman = (p: OvertimePlan) => needsStart(p) || needsClosing(p
 /** "DS26-1110 · Kazan · Boya" (boş alanlar atlanır) */
 export const planWork = (p: OvertimePlan) =>
   [p.projects?.code, p.products?.name, p.work_type].filter(Boolean).join(' · ');
+
+/** "Gerekçe · DS26-1110 · Kazan · Boya" (gerekçe isteğe bağlı) */
+export const planDesc = (p: OvertimePlan) => [p.reason, planWork(p)].filter(Boolean).join(' · ');

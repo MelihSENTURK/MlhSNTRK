@@ -8,6 +8,7 @@ import {
   hm,
   loadMyOvertime,
   planWhen,
+  planDesc,
   planWork,
   type OvertimeMember,
   type PlanWithMembers,
@@ -54,10 +55,7 @@ export function OvertimeCard({ plans, onChange }: { plans: Mine | undefined; onC
                   color={invite ? colors.amber : colors.green}
                 />
               </View>
-              <Muted>
-                {p.reason}
-                {planWork(p) ? ` · ${planWork(p)}` : ''} · {p.personnel?.full_name}
-              </Muted>
+              <Muted>{[planDesc(p), p.personnel?.full_name].filter(Boolean).join(' · ')}</Muted>
             </Pressable>
             {invite ? (
               <View style={{ flexDirection: 'row', gap: 10 }}>

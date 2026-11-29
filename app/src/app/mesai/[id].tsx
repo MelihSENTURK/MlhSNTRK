@@ -95,7 +95,7 @@ export default function MesaiDetay() {
           {formatMinutes((new Date(p.end_at).getTime() - new Date(p.start_at).getTime()) / 60000)}
           {planWork(p) ? ` · ${planWork(p)}` : ''}
         </Muted>
-        <Body>{p.reason}</Body>
+        {!!p.reason && <Body>{p.reason}</Body>}
         <Muted>
           Planlayan: {p.personnel?.full_name ?? '-'} · {formatDateTime(p.created_at)}
         </Muted>
@@ -258,10 +258,11 @@ export default function MesaiDetay() {
 }
 
 type Row = { personnel_id: number; name: string; start: number; end: number; absent: boolean };
-const Q = 5 * 60000;
+/** Saat düzeltme adımları (dakika) */
+const STEPS = [-30, -15, -5, 5, 15, 30];
 
 /**
- * Postabaşının iki aşamalı onayı (±5 dk):
+ * Postabaşının iki aşamalı onayı (±5/15/30 dk):
  * start: mesai başlarken gelenlerin başlangıç saati, gelmeyenler işaretlenir;
  * close: mesai bitince gelenlerin çıkış saati onaylanır ve mesai kapanır.
  */
@@ -306,19 +307,18 @@ function TimesForm({ p, stage, onDone }: { p: PlanWithMembers; stage: 'start' | 
   }
 
   const Adj = ({ label, v, on }: { label: string; v: number; on: (n: number) => void }) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <View style={{ width: 76 }}>
+    <View style={{ gap: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Muted>{label}</Muted>
+        <Text style={{ fontWeight: '800', fontSize: 16, color: colors.text }}>{hm(new Date(v).toISOString())}</Text>
       </View>
-      <Pressable onPress={() => on(v - Q)} style={adj}>
-        <Text style={adjText}>−5</Text>
-      </Pressable>
-      <Text style={{ fontWeight: '800', fontSize: 16, color: colors.text, minWidth: 48, textAlign: 'center' }}>
-        {hm(new Date(v).toISOString())}
-      </Text>
-      <Pressable onPress={() => on(v + Q)} style={adj}>
-        <Text style={adjText}>+5</Text>
-      </Pressable>
+      <View style={{ flexDirection: 'row', gap: 4 }}>
+        {STEPS.map((d) => (
+          <Pressable key={d} onPress={() => on(v + d * 60000)} style={adj}>
+            <Text style={adjText}>{d > 0 ? `+${d}` : `−${-d}`}</Text>
+          </Pressable>
+        ))}
+      </View>
     </View>
   );
 
@@ -374,8 +374,9 @@ const adj = {
   borderWidth: 1,
   borderColor: colors.blue,
   borderRadius: 8,
-  paddingHorizontal: 10,
-  paddingVertical: 6,
+  paddingVertical: 8,
+  flex: 1,
+  alignItems: 'center',
 } as const;
 const adjText = { color: colors.blue, fontWeight: '700' } as const;
 

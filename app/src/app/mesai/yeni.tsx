@@ -147,7 +147,7 @@ export default function YeniMesai() {
       </View>
 
       <Field
-        label="Gerekçe"
+        label="Gerekçe (isteğe bağlı)"
         value={reason}
         onChangeText={setReason}
         placeholder="Örn. DS26-1110 teslim öncesi sonkat"

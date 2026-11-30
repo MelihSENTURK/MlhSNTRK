@@ -46,7 +46,8 @@ export async function loadOverview(role: number, meId: number): Promise<Overview
           .select('id', { count: 'exact', head: true })
           .eq('foreman_id', meId)
           .eq('status', 'onaylandi')
-          .lt('end_at', new Date().toISOString())
+          // Başlangıç onayı (başlamasına 1 saatten az kalan) veya çıkış onayı bekleyenler
+          .lt('start_at', new Date(Date.now() + 3600000).toISOString())
       : supabase.from('overtime_plans').select('id', { count: 'exact', head: true }).eq('status', pendingStatus);
   const [projects, steps, working, m, l, o] = await Promise.all([
     must<Project[]>(supabase.from('projects').select('*, customers(name)').eq('status', 'acik').order('code')),
@@ -160,7 +161,11 @@ export function PendingButtons({ data, role }: { data?: Overview | null; role?: 
         onPress={() => router.push({ pathname: '/onaylar', params: { tur: 'izin' } })}
       />
       <Button
-        title={foreman ? `Mesai · kapanış bekleyen (${data?.pendingOvertime ?? 0})` : `Mesai onayı bekleyen (${data?.pendingOvertime ?? 0})`}
+        title={
+          foreman
+            ? `Mesai · onayınızı bekleyen (${data?.pendingOvertime ?? 0})`
+            : `Mesai onayı bekleyen (${data?.pendingOvertime ?? 0})`
+        }
         kind={data?.pendingOvertime ? 'primary' : 'ghost'}
         big
         onPress={() => router.push('/mesai')}

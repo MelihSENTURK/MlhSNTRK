@@ -28,6 +28,7 @@ export type OvertimePlan = {
   admin_at: string | null;
   reject_reason: string | null;
   closed_at: string | null;
+  started_at: string | null; // postabaşı başlangıç saatlerini onayladığında
   created_at: string;
   projects?: { code: string } | null;
   products?: { name: string } | null;
@@ -134,9 +135,18 @@ export function waitingFor(p: OvertimePlan, me: Personnel) {
   return false;
 }
 
-/** Postabaşının kapatması gereken mesai: onaylanmış ve bitiş saati geçmiş */
-export const needsClosing = (p: OvertimePlan) => p.status === 'onaylandi' && new Date(p.end_at).getTime() < Date.now();
+/** Postabaşının başlangıç saatlerini onaylaması gereken mesai: onaylı, başlamasına 1 saatten az kalmış */
+export const needsStart = (p: OvertimePlan) =>
+  p.status === 'onaylandi' && !p.started_at && new Date(p.start_at).getTime() - 3600000 <= Date.now();
+/** Postabaşının çıkışları onaylayıp kapatması gereken mesai: başlamış ve bitiş saati geçmiş */
+export const needsClosing = (p: OvertimePlan) =>
+  p.status === 'onaylandi' && !!p.started_at && new Date(p.end_at).getTime() < Date.now();
+/** Postabaşından onay bekleyen (başlangıç veya çıkış) */
+export const needsForeman = (p: OvertimePlan) => needsStart(p) || needsClosing(p);
 
 /** "DS26-1110 · Kazan · Boya" (boş alanlar atlanır) */
 export const planWork = (p: OvertimePlan) =>
   [p.projects?.code, p.products?.name, p.work_type].filter(Boolean).join(' · ');
+
+/** "Gerekçe · DS26-1110 · Kazan · Boya" (gerekçe isteğe bağlı) */
+export const planDesc = (p: OvertimePlan) => [p.reason, planWork(p)].filter(Boolean).join(' · ');

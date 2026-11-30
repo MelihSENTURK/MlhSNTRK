@@ -142,9 +142,7 @@ export default function MesaiRapor() {
                     <Body bold>{l.when.split(' · ')[0]}</Body>
                     <Body bold>{m(l.minutes)}</Body>
                   </View>
-                  <Muted>
-                    {l.kind} · {l.range} · {l.reason}
-                  </Muted>
+                  <Muted>{[l.kind, l.range, l.reason].filter(Boolean).join(' · ')}</Muted>
                 </Card>
               ))}
             </GroupBody>

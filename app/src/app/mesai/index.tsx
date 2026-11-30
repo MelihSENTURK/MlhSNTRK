@@ -22,7 +22,10 @@ import {
   OT_STATUS,
   loadPlans,
   needsClosing,
+  needsForeman,
+  needsStart,
   planWhen,
+  planDesc,
   planWork,
   waitingFor,
   type PlanWithMembers,
@@ -47,14 +50,14 @@ export default function MesaiList() {
   const sections: [string, PlanWithMembers[]][] =
     me.role === 2
       ? [
-          ['Kapanış bekleyen', plans.filter(needsClosing)],
-          ['Devam eden', plans.filter((p) => !done(p) && !needsClosing(p))],
+          ['Onayınızı bekleyen', plans.filter(needsForeman)],
+          ['Devam eden', plans.filter((p) => !done(p) && !needsForeman(p))],
           ['Geçmiş', plans.filter(done)],
         ]
       : [
           ['Onayınızı bekleyen', plans.filter((p) => waitingFor(p, me))],
-          ['Kapanış bekleyen', plans.filter(needsClosing)],
-          ['Diğer açık planlar', plans.filter((p) => !done(p) && !waitingFor(p, me) && !needsClosing(p))],
+          ['Postabaşı onayında (başlangıç / çıkış)', plans.filter(needsForeman)],
+          ['Diğer açık planlar', plans.filter((p) => !done(p) && !waitingFor(p, me) && !needsForeman(p))],
           ['Geçmiş', plans.filter(done)],
         ];
 
@@ -63,7 +66,7 @@ export default function MesaiList() {
       <ErrorText>{error}</ErrorText>
       {canPlan && <Button title="+ Yeni mesai planı" big onPress={() => router.push('/mesai/yeni')} />}
       {sections.map(([title, list]) =>
-        list.length || title !== 'Kapanış bekleyen' ? (
+        list.length || !title.startsWith('Postabaşı onayında') ? (
           <View key={title} style={{ gap: 10 }}>
             <Section>
               {title} ({list.length})
@@ -80,18 +83,21 @@ export default function MesaiList() {
 export function PlanRow({ p }: { p: PlanWithMembers }) {
   const st = OT_STATUS[p.status];
   const accepted = p.members.filter((m) => m.response === 'kabul').length;
-  const closing = needsClosing(p);
+  const badge = needsClosing(p)
+    ? { text: 'Çıkış onayı bekliyor', color: colors.red }
+    : needsStart(p)
+      ? { text: 'Başlangıç onayı bekliyor', color: colors.red }
+      : p.status === 'onaylandi' && p.started_at
+        ? { text: 'Devam ediyor', color: colors.green }
+        : st;
   return (
     <Pressable onPress={() => router.push({ pathname: '/mesai/[id]', params: { id: String(p.id) } })}>
       <Card style={{ gap: 4 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
           <Body bold>{planWhen(p)}</Body>
-          <Badge label={closing ? 'Kapanış bekliyor' : st.text} color={closing ? '#C0392B' : st.color} />
+          <Badge label={badge.text} color={badge.color} />
         </View>
-        <Muted>
-          {p.reason}
-          {planWork(p) ? ` · ${planWork(p)}` : ''}
-        </Muted>
+        <Muted>{planDesc(p) || 'Gerekçe yok'}</Muted>
         <Muted>
           {p.personnel?.full_name ?? '-'} · {accepted}/{p.members.length} kişi kabul
         </Muted>

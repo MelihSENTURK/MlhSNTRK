@@ -2,7 +2,6 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { CheckButton } from '@/components/overtime-card';
 import {
   Badge,
   Body,
@@ -28,6 +27,7 @@ import {
   loadPlans,
   memberMinutes,
   needsClosing,
+  needsStart,
   overtimeKind,
   planWhen,
   planWork,
@@ -61,16 +61,15 @@ export default function MesaiDetay() {
   const st = OT_STATUS[p.status];
   const planner = p.foreman_id === me.id || me.role === 1 || me.role === 4;
   const mine = p.members.find((m) => m.personnel_id === me.id);
-  const started = Date.now() >= new Date(p.start_at).getTime();
-  // Mesai bitmeden ve kapanmadan personel eklenip çıkarılabilir
+  // Mesai başlamadan (postabaşı başlangıcı onaylamadan) personel eklenip çıkarılabilir, plan iptal edilebilir
   const editable =
     ['personel_bekliyor', 'ustabasi_bekliyor', 'yonetici_bekliyor', 'onaylandi'].includes(p.status) &&
+    !p.started_at &&
     new Date(p.end_at).getTime() > Date.now();
-  const anyIn = p.members.some((m) => m.check_in);
   const cancellable =
     (p.foreman_id === me.id || me.role === 1) &&
     ['personel_bekliyor', 'ustabasi_bekliyor', 'yonetici_bekliyor', 'onaylandi'].includes(p.status) &&
-    !anyIn;
+    !p.started_at;
 
   async function rpc(key: string, fn: string, args: Record<string, unknown>, ok?: string) {
     setBusy(key);
@@ -96,7 +95,7 @@ export default function MesaiDetay() {
           {formatMinutes((new Date(p.end_at).getTime() - new Date(p.start_at).getTime()) / 60000)}
           {planWork(p) ? ` · ${planWork(p)}` : ''}
         </Muted>
-        <Body>{p.reason}</Body>
+        {!!p.reason && <Body>{p.reason}</Body>}
         <Muted>
           Planlayan: {p.personnel?.full_name ?? '-'} · {formatDateTime(p.created_at)}
         </Muted>
@@ -125,13 +124,12 @@ export default function MesaiDetay() {
           />
         </View>
       )}
-      {mine && (
-        <CheckButton
-          p={p}
-          m={mine}
-          busy={busy === 'check'}
-          onPress={() => rpc('check', 'overtime_check', { p_plan: p.id })}
-        />
+      {mine && mine.response === 'kabul' && p.status === 'onaylandi' && (
+        <Muted>
+          {p.started_at
+            ? `Mesai başladı${mine.final_start ? `, başlangıcınız ${hm(mine.final_start)}` : ''}. Çıkış saatini postabaşı onaylayacak.`
+            : 'Mesai onaylandı. Başlangıç ve çıkış saatlerinizi postabaşı onaylayacak.'}
+        </Muted>
       )}
 
       <Section>Personel ({p.members.length})</Section>
@@ -151,7 +149,7 @@ export default function MesaiDetay() {
                 }}>
                 {RESPONSE_TEXT[m.response]}
               </Text>
-              {planner && editable && !m.check_in && (
+              {planner && editable && (
                 <Pressable
                   accessibilityLabel={`${m.personnel?.full_name} mesaiden çıkar`}
                   disabled={busy === `rm${m.personnel_id}`}
@@ -179,10 +177,8 @@ export default function MesaiDetay() {
                 </Pressable>
               )}
             </View>
-            {m.response === 'kabul' && (m.check_in || m.check_out) && (
-              <Muted>
-                Giriş {hm(m.check_in)} · Çıkış {hm(m.check_out)}
-              </Muted>
+            {p.status === 'onaylandi' && p.started_at && m.response === 'kabul' && (
+              <Muted>{m.final_start ? `Başlangıç ${hm(m.final_start)}` : 'Mesaiye gelmedi'}</Muted>
             )}
             {p.status === 'kapandi' && m.response === 'kabul' && (
               <Muted>
@@ -243,7 +239,8 @@ export default function MesaiDetay() {
       )}
 
       {/* Mesai başladıktan sonra postabaşı süreleri onaylayıp kapatır */}
-      {planner && p.status === 'onaylandi' && started && <CloseForm p={p} onDone={reload} />}
+      {planner && needsStart(p) && <TimesForm p={p} stage="start" onDone={reload} />}
+      {planner && p.status === 'onaylandi' && p.started_at && <TimesForm p={p} stage="close" onDone={reload} />}
 
       {cancellable && (
         <Button
@@ -260,22 +257,20 @@ export default function MesaiDetay() {
   );
 }
 
-type Row = {
-  personnel_id: number;
-  name: string;
-  start: number;
-  end: number;
-  absent: boolean;
-  ci: string | null;
-  co: string | null;
-};
-const Q = 5 * 60000;
+type Row = { personnel_id: number; name: string; start: number; end: number; absent: boolean };
+/** Saat düzeltme adımları (dakika) */
+const STEPS = [-30, -15, -5, 5, 15, 30];
 
-/** Kapanış: kabul eden her kişi için başlangıç / bitiş (±5 dk) veya "gelmedi" */
-function CloseForm({ p, onDone }: { p: PlanWithMembers; onDone: () => void }) {
+/**
+ * Postabaşının iki aşamalı onayı (±5/15/30 dk):
+ * start: mesai başlarken gelenlerin başlangıç saati, gelmeyenler işaretlenir;
+ * close: mesai bitince gelenlerin çıkış saati onaylanır ve mesai kapanır.
+ */
+function TimesForm({ p, stage, onDone }: { p: PlanWithMembers; stage: 'start' | 'close'; onDone: () => void }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const closing = stage === 'close';
   useEffect(() => {
     setRows(
       p.members
@@ -283,27 +278,27 @@ function CloseForm({ p, onDone }: { p: PlanWithMembers; onDone: () => void }) {
         .map((m) => ({
           personnel_id: m.personnel_id,
           name: m.personnel?.full_name ?? '',
-          // Erken gelmek mesaiye sayılmaz: başlangıç en erken planın başlangıcı
-          start: Math.max(new Date(m.check_in ?? p.start_at).getTime(), new Date(p.start_at).getTime()),
-          end: new Date(m.check_out ?? p.end_at).getTime(),
-          absent: !m.check_in && Date.now() > new Date(p.end_at).getTime(),
-          ci: m.check_in,
-          co: m.check_out,
+          start: new Date(m.final_start ?? p.start_at).getTime(),
+          end: new Date(m.final_end ?? p.end_at).getTime(),
+          absent: closing && !m.final_start,
         })),
     );
-  }, [p]);
+  }, [p, closing]);
   const set = (i: number, v: Partial<Row>) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...v } : x)));
 
-  async function close() {
+  async function save() {
     setErr('');
-    if (!(await confirm('Mesai kapatılsın mı?', 'Onayladığınız süreler mesai kaydına işlenecek.', 'Kapat'))) return;
+    const ok = closing
+      ? await confirm('Mesai kapatılsın mı?', 'Onayladığınız çıkış saatleri mesai kaydına işlenecek.', 'Kapat')
+      : await confirm('Mesai başlatılsın mı?', 'Onayladığınız başlangıç saatleri kaydedilecek.', 'Başlat');
+    if (!ok) return;
     setBusy(true);
-    const { error } = await supabase.rpc('close_overtime', {
+    const { error } = await supabase.rpc(closing ? 'close_overtime' : 'start_overtime', {
       p_plan: p.id,
       p_rows: rows.map((r) => ({
         personnel_id: r.personnel_id,
         start: r.absent ? null : new Date(r.start).toISOString(),
-        end: r.absent ? null : new Date(r.end).toISOString(),
+        ...(closing && { end: r.absent ? null : new Date(r.end).toISOString() }),
       })),
     });
     setBusy(false);
@@ -312,48 +307,65 @@ function CloseForm({ p, onDone }: { p: PlanWithMembers; onDone: () => void }) {
   }
 
   const Adj = ({ label, v, on }: { label: string; v: number; on: (n: number) => void }) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <View style={{ width: 76 }}>
+    <View style={{ gap: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Muted>{label}</Muted>
+        <Text style={{ fontWeight: '800', fontSize: 16, color: colors.text }}>{hm(new Date(v).toISOString())}</Text>
       </View>
-      <Pressable onPress={() => on(v - Q)} style={adj}>
-        <Text style={adjText}>−5</Text>
-      </Pressable>
-      <Text style={{ fontWeight: '800', fontSize: 16, color: colors.text, minWidth: 48, textAlign: 'center' }}>
-        {hm(new Date(v).toISOString())}
-      </Text>
-      <Pressable onPress={() => on(v + Q)} style={adj}>
-        <Text style={adjText}>+5</Text>
-      </Pressable>
+      <View style={{ flexDirection: 'row', gap: 4 }}>
+        {STEPS.map((d) => (
+          <Pressable key={d} onPress={() => on(v + d * 60000)} style={adj}>
+            <Text style={adjText}>{d > 0 ? `+${d}` : `−${-d}`}</Text>
+          </Pressable>
+        ))}
+      </View>
     </View>
   );
 
   return (
-    <Card style={{ gap: 10, borderLeftWidth: 4, borderLeftColor: needsClosing(p) ? colors.red : colors.amber }}>
-      <Body bold>Mesai kapanışı</Body>
+    <Card
+      style={{ gap: 10, borderLeftWidth: 4, borderLeftColor: closing && needsClosing(p) ? colors.red : colors.amber }}>
+      <Body bold>{closing ? '2. Mesai çıkışı' : '1. Mesai başlangıcı'}</Body>
       <Muted>
-        Her kişinin mesai süresini kontrol edin; erken veya geç çıktıysa saati düzeltin, gelmediyse işaretleyin.
+        {closing
+          ? 'Gelenlerin çıkış saatini onaylayın; erken veya geç çıktıysa düzeltin. Kapatınca süreler mesai kaydına işlenir.'
+          : 'Mesaiye gelenlerin başlangıç saatini onaylayın, gelmeyenleri işaretleyin. Çıkış saatleri mesai bitince onaylanır.'}
       </Muted>
       {rows.map((r, i) => (
         <View key={r.personnel_id} style={{ gap: 6, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 8 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Body bold>{r.name}</Body>
-            <Chip label="Gelmedi" selected={r.absent} onPress={() => set(i, { absent: !r.absent })} />
+            {closing && r.absent ? (
+              <Muted>Gelmedi</Muted>
+            ) : (
+              <Chip label="Gelmedi" selected={r.absent} onPress={() => set(i, { absent: !r.absent })} />
+            )}
           </View>
-          <Muted>
-            Kendi kaydı: giriş {hm(r.ci)} · çıkış {hm(r.co)}
-          </Muted>
           {!r.absent && (
             <>
-              <Adj label="Başlangıç" v={r.start} on={(n) => set(i, { start: n })} />
-              <Adj label="Bitiş" v={r.end} on={(n) => set(i, { end: n })} />
-              <Muted>Süre: {formatMinutes(Math.max(0, Math.round((r.end - r.start) / 60000)))}</Muted>
+              {closing ? (
+                <Muted>Başlangıç {hm(new Date(r.start).toISOString())}</Muted>
+              ) : (
+                <Adj label="Başlangıç" v={r.start} on={(n) => set(i, { start: n })} />
+              )}
+              {closing && (
+                <>
+                  <Adj label="Çıkış" v={r.end} on={(n) => set(i, { end: n })} />
+                  <Muted>Süre: {formatMinutes(Math.max(0, Math.round((r.end - r.start) / 60000)))}</Muted>
+                </>
+              )}
             </>
           )}
         </View>
       ))}
       <ErrorText>{err}</ErrorText>
-      <Button title="Süreleri onayla ve mesaiyi kapat" kind="success" big loading={busy} onPress={close} />
+      <Button
+        title={closing ? 'Çıkışları onayla ve mesaiyi kapat' : 'Başlangıçları onayla'}
+        kind="success"
+        big
+        loading={busy}
+        onPress={save}
+      />
     </Card>
   );
 }
@@ -362,8 +374,9 @@ const adj = {
   borderWidth: 1,
   borderColor: colors.blue,
   borderRadius: 8,
-  paddingHorizontal: 10,
-  paddingVertical: 6,
+  paddingVertical: 8,
+  flex: 1,
+  alignItems: 'center',
 } as const;
 const adjText = { color: colors.blue, fontWeight: '700' } as const;
 

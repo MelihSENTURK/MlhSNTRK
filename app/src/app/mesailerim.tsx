@@ -14,6 +14,7 @@ import {
   loadMyOvertime,
   memberMinutes,
   overtimeKind,
+  planDesc,
   planWork,
 } from '@/lib/overtime';
 import { periodLabel, periodRange } from '@/lib/report';
@@ -116,10 +117,7 @@ export default function Mesailerim() {
                 </Muted>
                 {st && <Badge label={st.text} color={st.color} />}
               </View>
-              <Muted>
-                {r.p.reason}
-                {planWork(r.p) ? ` · ${planWork(r.p)}` : ''}
-              </Muted>
+              <Muted>{planDesc(r.p) || 'Gerekçe yok'}</Muted>
             </Card>
           </Pressable>
         );

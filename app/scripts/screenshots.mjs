@@ -151,6 +151,8 @@ await go('/personel-duzenle?id=3&sekme=izin');
 await shot('yonetici-personel-izin');
 await go('/vardiyalar');
 await shot('yonetici-vardiyalar');
+await click('2. vardiya · gündüz 08-16');
+await shot('yonetici-vardiyalar-acik');
 await go('/raporlar');
 await shot('yonetici-vardiya-raporlari');
 await click('1. vardiya · gece 00-08');

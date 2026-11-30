@@ -155,7 +155,7 @@ export function seed(): Record<string, Row[]> {
     { id: 14, personnel_id: 5, project_step_id: k[2].id, started_at: ago(1440 + 300), finished_at: ago(1440 + 150) },
     { id: 15, personnel_id: 4, project_step_id: k[3].id, started_at: ago(1440 + 300), finished_at: ago(1440 + 200) },
   ];
-  const material_categories: Row[] = ['Zımpara', 'Kişisel koruyucu', 'Maskeleme', 'Ekipman', 'Boya ve sarf'].map(
+  const material_categories: Row[] = ['Zımpara', 'Kişisel koruyucu', 'Maskeleme', 'Ekipman', 'Boya ve sarf', 'Boya'].map(
     (name, i) => ({ id: i + 1, name, sort_order: i + 1 }),
   );
   // [kategori, ad, birim, kimler görür: '*' herkes, diğerleri görev (title)]
@@ -174,6 +174,9 @@ export function seed(): Record<string, Row[]> {
     [4, 'Pistole tabanca', 'adet', ['Rötuş']],
     [4, 'Tetik filtre', 'adet', ['Boyacı']],
     [5, 'Tiner', 'lt', ['Boyacı', 'Rötuş']],
+    [6, 'Epoksi astar RAL 7035', 'lt', []],
+    [6, 'Epoksi arakat MIO', 'kg', []],
+    [6, 'Poliüretan son kat RAL 7033', 'lt', []],
   ];
   const materials: Row[] = catalog.map(([category_id, name, unit], i) => ({
     id: i + 1,
@@ -183,6 +186,8 @@ export function seed(): Record<string, Row[]> {
     sort_order: i,
     is_active: true,
   }));
+  const minStock: Record<string, number> = { Eldiven: 20, 'Zımpara P120': 100, Tiner: 60, 'Maskeleme bandı': 30, 'Epoksi astar RAL 7035': 150 };
+  for (const m of materials) m.min_stock = minStock[m.name] ?? null;
   const material_visibility: Row[] = [];
   catalog.forEach(([, , , who], i) => {
     for (const w of who)
@@ -276,7 +281,43 @@ export function seed(): Record<string, Row[]> {
     { plan_id: 6, personnel_id: 9, response: 'kabul', check_in: at(toSat - 13, 8), check_out: at(toSat - 13, 16), final_start: at(toSat - 13, 8), final_end: at(toSat - 13, 16) },
     { plan_id: 5, personnel_id: 4, response: 'kabul', check_in: at(toSat - 7, 16), check_out: at(toSat - 7, 19, 45), final_start: at(toSat - 7, 16), final_end: at(toSat - 7, 19, 45) },
   ];
+  // Depo: açılış girişleri ve onaylı taleplerin düşümü
+  const opening: [number, number, string | null, string | null][] = [
+    [1, 200, 'İRS-2611', null], [2, 80, 'İRS-2611', null], [3, 150, 'İRS-2611', null], [4, 30, 'İRS-2612', null],
+    [5, 15, null, null], [6, 25, null, null], [7, 40, null, null], [8, 40, 'İRS-2612', null], [9, 20, null, null],
+    [10, 4, null, null], [12, 3, null, null], [13, 30, null, null], [14, 80, 'İRS-2613', null],
+    [15, 240, 'İRS-2620', 'L24-118'], [16, 125, 'İRS-2620', 'L24-201'], [17, 160, 'İRS-2621', 'L24-077'],
+  ];
+  const stock_movements: Row[] = opening.map(([material_id, quantity, doc_no, lot], i) => ({
+    id: i + 1, material_id, quantity, kind: 'giris', doc_no, lot, expiry: lot ? day(240).slice(0, 10) : null, note: null,
+    request_id: null, project_id: null, created_by: 9, created_at: ago(9000 + i),
+  }));
+  for (const r of material_requests.filter((x) => x.status === 'onaylandi'))
+    stock_movements.push({ id: stock_movements.length + 1, material_id: r.material_id, quantity: -r.quantity, kind: 'talep', request_id: r.id, project_id: r.project_id, created_by: 1, note: r.material_text, created_at: r.admin_at ?? r.created_at });
+  stock_movements.push({ id: stock_movements.length + 1, material_id: 4, quantity: -12, kind: 'duzeltme', note: 'Sayım', created_by: 9, created_at: ago(3000) });
+  stock_movements.push({ id: stock_movements.length + 1, material_id: 14, quantity: -35, kind: 'talep', project_id: 2, created_by: 1, note: 'Tiner', created_at: ago(2500) });
+  // Proje boya ihtiyacı: DS26-1110 (1) ve DS26-1124 (2)
+  const project_paints: Row[] = [
+    { id: 1, project_id: 1, coat: 'Dış astar', material_id: 15, quantity: 200, cans: 10, sort_order: 1 },
+    { id: 2, project_id: 1, coat: 'Arakat', material_id: 16, quantity: 150, cans: 6, sort_order: 2 },
+    { id: 3, project_id: 1, coat: 'Son kat', material_id: 17, quantity: 120, cans: 6, sort_order: 4 },
+    { id: 4, project_id: 1, coat: 'İç astar', material_id: 15, quantity: 60, cans: 3, sort_order: 0 },
+    { id: 5, project_id: 2, coat: 'Dış astar', material_id: 15, quantity: 100, cans: 5, sort_order: 1 },
+  ];
+  const paintReq = (id: number, requester_id: number, pp: Row, cans: number, status: string, mins: number) => {
+    const m = materials.find((x) => x.id === pp.material_id)!;
+    const q = (pp.quantity / pp.cans) * cans;
+    material_requests.push({ id, requester_id, project_id: pp.project_id, material_id: m.id, material_text: `${m.name} · ${pp.coat}`, quantity: q, unit: m.unit, cans, project_paint_id: pp.id, note: null, status, foreman_id: 2, admin_id: status === 'onaylandi' ? 1 : null, admin_at: status === 'onaylandi' ? ago(mins - 10) : null, seen_at: status === 'onaylandi' ? ago(mins - 20) : null, reject_reason: null, created_at: ago(mins) });
+    if (status === 'onaylandi') stock_movements.push({ id: stock_movements.length + 1, material_id: m.id, quantity: -q, kind: 'talep', request_id: id, project_id: pp.project_id, created_by: 1, note: `${m.name} · ${pp.coat}`, created_at: ago(mins - 10) });
+  };
+  paintReq(20, 3, project_paints[0], 4, 'onaylandi', 4000);
+  paintReq(21, 4, project_paints[0], 3, 'onaylandi', 2200);
+  paintReq(22, 3, project_paints[3], 2, 'onaylandi', 5000);
+  paintReq(23, 4, project_paints[1], 1, 'onaylandi', 1500);
+  paintReq(24, 3, project_paints[0], 0.5, 'yonetici_bekliyor', 40);
   return {
+    stock_movements,
+    project_paints,
     app_settings,
     teams,
     holidays,

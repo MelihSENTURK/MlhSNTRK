@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/auth';
 import { confirm, notify } from '@/lib/confirm';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { loadRequests } from '@/lib/requests';
+import { cansText, num } from '@/lib/stock';
 import { errorText, supabase } from '@/lib/supabase';
 import { REQUEST_STATUS_TEXT, ROLE_NAMES } from '@/lib/types';
 import { useLoad } from '@/lib/use-load';
@@ -184,7 +185,9 @@ function RequestList({
             }}>
             <View style={{ flex: 1, gap: 3 }}>
               <Body bold>
-                {r.kind === 'malzeme' ? `${r.material_text} · ${r.quantity ?? ''} ${r.unit ?? ''}` : r.leave_type}
+                {r.kind === 'malzeme'
+                  ? `${r.material_text} · ${r.cans ? cansText(r.cans) : `${num(r.quantity ?? 0)} ${r.unit ?? ''}`}`
+                  : r.leave_type}
               </Body>
               {showName && <Muted>{r.personnel?.full_name}</Muted>}
               <View style={{ flexDirection: 'row' }}>

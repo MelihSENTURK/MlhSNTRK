@@ -78,8 +78,11 @@ export type MaterialRequest = {
   id: number;
   requester_id: number;
   project_id: number | null;
+  material_id?: number | null;
   material_text: string | null;
   quantity: number | null;
+  cans?: number | null;
+  project_paint_id?: number | null;
   unit: string | null;
   note: string | null;
   status: RequestStatus;

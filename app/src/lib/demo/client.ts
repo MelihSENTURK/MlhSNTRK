@@ -77,7 +77,8 @@ function parseSel(s: string): Sel {
   return sel;
 }
 function fkFor(row: Row, embed: string): string {
-  if (embed === 'personnel') return 'requester_id' in row ? 'requester_id' : 'personnel_id' in row ? 'personnel_id' : 'foreman_id';
+  if (embed === 'personnel')
+    return 'requester_id' in row ? 'requester_id' : 'personnel_id' in row ? 'personnel_id' : 'created_by' in row ? 'created_by' : 'foreman_id';
   return { customers: 'customer_id', products: 'product_id', projects: 'project_id', project_steps: 'project_step_id', materials: 'material_id', overtime_plans: 'plan_id', teams: 'team_id' }[embed] ?? `${embed}_id`;
 }
 function shape(row: Row, sel: Sel): Row {
@@ -173,7 +174,7 @@ class Query implements PromiseLike<Result> {
   }
 
   private run(): Result {
-    const rows = db[this.table];
+    const rows = VIEWS[this.table]?.() ?? db[this.table];
     if (!rows) return { data: null, error: { message: `Demo: ${this.table} tablosu yok` } };
     let out: Row[];
     if (this.op === 'insert' || this.op === 'upsert') {
@@ -247,6 +248,48 @@ function defaults(table: string): Row {
   return {};
 }
 
+// ---------- görünümler (veritabanındaki view'ların karşılığı) ----------
+const VIEWS: Record<string, () => Row[]> = {
+  v_stock: () =>
+    db.materials
+      .filter((m) => m.is_active)
+      .map((m) => {
+        const c = db.material_categories.find((x) => x.id === m.category_id);
+        const mv = db.stock_movements.filter((x) => x.material_id === m.id);
+        const stock = Math.round(mv.reduce((t, x) => t + x.quantity, 0) * 100) / 100;
+        return {
+          material_id: m.id,
+          name: m.name,
+          unit: m.unit,
+          min_stock: m.min_stock ?? null,
+          category_id: m.category_id,
+          category: c?.name ?? 'Diğer',
+          category_order: c?.name === 'Boya' ? 0 : (c?.sort_order ?? 99),
+          sort_order: m.sort_order,
+          stock,
+          critical: m.min_stock != null && stock < m.min_stock,
+          last_at: mv.map((x) => x.created_at).sort().pop() ?? null,
+        };
+      }),
+  v_project_paints: () =>
+    db.project_paints.map((pp) => {
+      const m = db.materials.find((x) => x.id === pp.material_id);
+      const reqs = db.material_requests.filter((r) => r.project_paint_id === pp.id);
+      const sum = (st: string[]) => reqs.filter((r) => st.includes(r.status)).reduce((t, r) => t + r.quantity, 0);
+      return {
+        ...pp,
+        material: m?.name,
+        unit: m?.unit,
+        can_size: pp.cans ? pp.quantity / pp.cans : null,
+        used: sum(['onaylandi']),
+        pending: sum(['postabasi_bekliyor', 'ustabasi_bekliyor', 'yonetici_bekliyor']),
+      };
+    }),
+};
+function stockMove(v: Row) {
+  db.stock_movements.push({ id: nextId('stock_movements'), created_at: nowIso(), request_id: null, project_id: null, doc_no: null, lot: null, expiry: null, note: null, created_by: me()?.id ?? null, ...v });
+}
+
 // ---------- RPC ----------
 const OPEN_OT = ['personel_bekliyor', 'ustabasi_bekliyor', 'yonetici_bekliyor', 'onaylandi'];
 function overtimeAdvance(p: Row) {
@@ -303,8 +346,12 @@ function rpcRun(name: string, a: Row): any {
       const r = db[t].find((x) => x.id === a.p_id);
       if (!r || !who) throw new Error('Talep yok');
       const pending = ['postabasi_bekliyor', 'ustabasi_bekliyor', 'yonetici_bekliyor'].includes(r.status);
-      if (who.role === 1 && pending)
+      if (who.role === 1 && pending) {
         Object.assign(r, { status: a.p_approve ? 'onaylandi' : 'reddedildi', admin_id: who.id, admin_at: nowIso() });
+        // Tetikleyicinin karşılığı: yönetici son onayında malzeme stoktan düşer
+        if (a.p_approve && t === 'material_requests' && r.material_id)
+          stockMove({ material_id: r.material_id, quantity: -r.quantity, kind: 'talep', request_id: r.id, project_id: r.project_id, note: r.material_text });
+      }
       else if (r.status === 'postabasi_bekliyor' && (who.role === 2 || who.role === 4))
         Object.assign(r, {
           status: !a.p_approve ? 'reddedildi' : who.role === 4 ? 'yonetici_bekliyor' : 'ustabasi_bekliyor',
@@ -518,6 +565,48 @@ function rpcRun(name: string, a: Row): any {
             pending: sum(['postabasi_bekliyor', 'ustabasi_bekliyor', 'yonetici_bekliyor']),
           };
         });
+    }
+    case 'add_stock': {
+      if (!who || ![1, 4].includes(who.role)) throw new Error('Depo girişini ustabaşı veya yönetici yapar');
+      if (!(a.p_quantity > 0)) throw new Error('Miktarı yazın');
+      stockMove({ material_id: a.p_material, quantity: a.p_quantity, kind: 'giris', doc_no: a.p_doc_no || null, lot: a.p_lot || null, expiry: a.p_expiry ?? null, note: a.p_note || null });
+      return db.stock_movements.length;
+    }
+    case 'count_stock': {
+      if (!who || ![1, 4].includes(who.role)) throw new Error('Yetkiniz yok');
+      const cur = db.stock_movements.filter((x) => x.material_id === a.p_material).reduce((t, x) => t + x.quantity, 0);
+      if (a.p_counted !== cur) stockMove({ material_id: a.p_material, quantity: a.p_counted - cur, kind: 'duzeltme', note: a.p_note || 'Sayım' });
+      return null;
+    }
+    case 'set_min_stock': {
+      if (!who || ![1, 4].includes(who.role)) throw new Error('Yetkiniz yok');
+      const m = db.materials.find((x) => x.id === a.p_material);
+      if (m) m.min_stock = a.p_min > 0 ? a.p_min : null;
+      return null;
+    }
+    case 'add_paint': {
+      if (!who || ![1, 4].includes(who.role)) throw new Error('Yetkiniz yok');
+      const name = String(a.p_name ?? '').trim();
+      if (!name) throw new Error('Boya adını yazın');
+      const ex = db.materials.find((x) => x.name === name);
+      if (ex) return ex.id;
+      const cat = db.material_categories.find((x) => x.name === 'Boya')?.id ?? null;
+      const id = nextId('materials');
+      db.materials.push({ id, name, unit: a.p_unit || 'lt', category_id: cat, sort_order: 99, is_active: true, min_stock: null });
+      return id;
+    }
+    case 'request_paint': {
+      if (!who) throw new Error('Oturum bulunamadı');
+      const pp = VIEWS.v_project_paints().find((x) => x.id === a.p_project_paint);
+      if (!pp) throw new Error('Boya satırı bulunamadı');
+      const q = a.p_cans > 0 && pp.can_size ? Math.round(a.p_cans * pp.can_size * 100) / 100 : a.p_quantity;
+      if (!(q > 0)) throw new Error('Miktarı seçin');
+      const r = (demoClient.from('material_requests') as any).insert({
+        requester_id: who.id, project_id: pp.project_id, material_id: pp.material_id, material_text: `${pp.material} · ${pp.coat}`,
+        quantity: q, unit: pp.unit, note: a.p_note || null, project_paint_id: pp.id, cans: a.p_cans > 0 && pp.can_size ? a.p_cans : null,
+      });
+      (r as any).run();
+      return null;
     }
     default:
       throw new Error(`Demo: ${name} fonksiyonu yok`);

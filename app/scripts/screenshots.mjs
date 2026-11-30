@@ -88,6 +88,13 @@ await shot('personel-aktivitelerim-malzeme-tiner');
 await click('İzin');
 await click('Yıllık izin');
 await shot('personel-aktivitelerim-izin-yillik');
+await go('/malzeme-talebi');
+await click('Proje boyası (teneke)');
+await page.waitForTimeout(600);
+await click('DS26-1110');
+await click('Dış astar · Epoksi astar RAL 7035');
+await click('½');
+await shot('personel-boya-talebi');
 
 // Postabaşı
 await loginAs('Postabaşı');
@@ -165,6 +172,13 @@ await shot('yonetici-personel-ekle');
 await go('/proje/1');
 await click('Kazan');
 await shot('proje-adimlari-kazan-acik');
+await click('+ Boya ihtiyacı ekle');
+await page.waitForTimeout(800);
+await click('Arakat 2');
+await page.getByText('Epoksi arakat MIO', { exact: true }).last().click();
+await page.getByPlaceholder('200').fill('100');
+await page.getByPlaceholder('10').fill('4');
+await shot('proje-boya-ihtiyaci-ekle');
 
 // Mesai akışı
 await go('/mesai');
@@ -182,6 +196,12 @@ await click('Resmi tatiller (8)');
 await shot('yonetici-resmi-tatiller');
 await loginAs('Ustabaşı');
 await shot('ustabasi-ana-ekran');
+await go('/stok');
+await shot('ustabasi-stok');
+await go('/stok/giris?malzeme=15');
+await shot('ustabasi-depo-girisi');
+await go('/stok/14');
+await shot('ustabasi-stok-detay');
 await go('/mesai');
 await shot('ustabasi-mesai-listesi');
 await go('/mesai/2');

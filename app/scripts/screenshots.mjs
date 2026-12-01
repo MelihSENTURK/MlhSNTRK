@@ -50,6 +50,16 @@ const go = async (path) => {
   await settle();
 };
 const click = (text) => page.getByText(text, { exact: true }).first().click();
+// Örnek veri tarihe bağlı: ay başında rapor boş olabilir; bulunamazsa ekran görüntüsünü atlar
+async function clickIf(text) {
+  try {
+    await page.getByText(text, { exact: true }).first().click({ timeout: 5000 });
+    return true;
+  } catch {
+    console.log(`atlandı: ${text} bulunamadı`);
+    return false;
+  }
+}
 async function loginAs(label) {
   await page.evaluate(() => localStorage.clear());
   await go('/giris');
@@ -188,8 +198,7 @@ await shot('yonetici-mesai-onay');
 await go('/mesai-rapor');
 await shot('yonetici-mesai-raporu');
 await go('/mesai-rapor');
-await click('Mehmet Kaya');
-await shot('yonetici-mesai-raporu-kisi');
+if (await clickIf('Mehmet Kaya')) await shot('yonetici-mesai-raporu-kisi');
 await go('/ekipler');
 await shot('yonetici-ekipler');
 await click('Resmi tatiller (8)');

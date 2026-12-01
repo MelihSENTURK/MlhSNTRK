@@ -5,6 +5,7 @@ import { RequestMenu } from '@/components/menu';
 import { loadOverview, PendingButtons, ProjectsOverview } from '@/components/projects-overview';
 import { Button, ErrorText, Loading, Screen } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
+import { loadStock } from '@/lib/stock';
 import { useLoad } from '@/lib/use-load';
 
 /**
@@ -14,10 +15,11 @@ import { useLoad } from '@/lib/use-load';
 export default function YoneticiHome() {
   const { me } = useAuth();
   const admin = me?.role === 1;
-  const { data, loading, error, reload } = useLoad(
-    async () => (me ? loadOverview(me.role, me.id) : null),
-    [me?.id, me?.role],
-  );
+  const { data, loading, error, reload } = useLoad(async () => {
+    if (!me) return null;
+    const [o, stock] = await Promise.all([loadOverview(me.role, me.id), loadStock().catch(() => [])]);
+    return { ...o, criticalStock: stock.filter((s) => s.critical).length };
+  }, [me?.id, me?.role]);
   if (loading && !data) return <Loading />;
   return (
     <Screen refreshing={loading} onRefresh={reload}>
@@ -25,24 +27,53 @@ export default function YoneticiHome() {
       <PendingButtons data={data} role={me?.role} />
       {admin && (
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Button title="+ Yeni proje" kind="secondary" style={{ flex: 1 }} onPress={() => router.push('/yeni-proje')} />
+          <Button
+            title="+ Yeni proje"
+            kind="secondary"
+            style={{ flex: 1 }}
+            onPress={() => router.push('/yeni-proje')}
+          />
           <Button title="Personel" kind="secondary" style={{ flex: 1 }} onPress={() => router.push('/personeller')} />
         </View>
       )}
-      <Button title="Vardiyalar ve günlük çalışma saatleri" kind="secondary" onPress={() => router.push('/vardiyalar')} />
+      <StockButton critical={data?.criticalStock} />
+      <Button
+        title="Vardiyalar ve günlük çalışma saatleri"
+        kind="secondary"
+        onPress={() => router.push('/vardiyalar')}
+      />
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Button title="Vardiya raporları" kind="secondary" style={{ flex: 1 }} onPress={() => router.push('/raporlar')} />
+        <Button
+          title="Vardiya raporları"
+          kind="secondary"
+          style={{ flex: 1 }}
+          onPress={() => router.push('/raporlar')}
+        />
         <Button title="Ekip raporu" kind="secondary" style={{ flex: 1 }} onPress={() => router.push('/ekibim')} />
       </View>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Button title="Mesai raporu" kind="secondary" style={{ flex: 1 }} onPress={() => router.push('/mesai-rapor')} />
         {admin && (
-          <Button title="Ekipler ve tatiller" kind="secondary" style={{ flex: 1 }} onPress={() => router.push('/ekipler')} />
+          <Button
+            title="Ekipler ve tatiller"
+            kind="secondary"
+            style={{ flex: 1 }}
+            onPress={() => router.push('/ekipler')}
+          />
         )}
       </View>
       {admin && <Button title="Adım şablonları" kind="ghost" onPress={() => router.push('/sablonlar')} />}
       {data && <ProjectsOverview data={data} />}
       <RequestMenu accountOnly={admin} />
     </Screen>
+  );
+}
+
+/** Stok ekranı: kritik stok varsa turuncu ve sayılı */
+function StockButton({ critical }: { critical?: number }) {
+  return critical ? (
+    <Button title={`Stok · kritik stok (${critical})`} big onPress={() => router.push('/stok')} />
+  ) : (
+    <Button title="Stok ve depo girişi" kind="secondary" onPress={() => router.push('/stok')} />
   );
 }

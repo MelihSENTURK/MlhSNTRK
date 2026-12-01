@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { Body, Button, Card, Empty, ErrorText, Loading, Muted, Screen, Section, colors } from '@/components/ui';
+import { Body, Button, Card, Empty, ErrorText, Loading, Muted, Screen, colors } from '@/components/ui';
 import { formatDate, formatMinutes } from '@/lib/format';
 import { loadTeams, personShift } from '@/lib/shifts';
 import { supabase } from '@/lib/supabase';
@@ -29,6 +29,14 @@ const DAYS = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 
 /** Rol 1: aktif personel vardiyalara ayrılmış, seçilen gündeki toplam çalışma süreleriyle. */
 export default function Vardiyalar() {
   const [offset, setOffset] = useState(0); // 0 = bugün, -1 = dün ...
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const toggle = (k: string) =>
+    setOpen((o) => {
+      const n = new Set(o);
+      if (n.has(k)) n.delete(k);
+      else n.add(k);
+      return n;
+    });
   const start = new Date();
   start.setHours(0, 0, 0, 0);
   start.setDate(start.getDate() + offset);
@@ -83,57 +91,108 @@ export default function Vardiyalar() {
           <Body bold>{dayLabel}</Body>
           <Muted>{formatDate(from)}</Muted>
         </View>
-        <Button title="›" kind="ghost" style={{ width: 56, opacity: offset === 0 ? 0.3 : 1 }} disabled={offset === 0} onPress={() => setOffset(offset + 1)} />
+        <Button
+          title="›"
+          kind="ghost"
+          style={{ width: 56, opacity: offset === 0 ? 0.3 : 1 }}
+          disabled={offset === 0}
+          onPress={() => setOffset(offset + 1)}
+        />
       </View>
       <Muted>Süreler, iş kayıtlarının bu güne düşen kısmıdır. Devam eden işler şu ana kadar sayılır.</Muted>
+      {people.length > 0 && (
+        <Card style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
+          <Stat label="Personel" value={String(people.length)} />
+          <Stat label="Şu an çalışan" value={String(people.filter((p) => stats.get(p.id)?.current).length)} />
+          <Stat
+            label="Toplam süre"
+            value={formatMinutes(Math.round(people.reduce((t, p) => t + (stats.get(p.id)?.minutes ?? 0), 0)))}
+          />
+        </Card>
+      )}
+      <Muted>Vardiyaya basınca kişiler açılır.</Muted>
 
       {SHIFTS.map((sh) => {
         const list = people.filter((p) => shiftOf(p) === sh.key);
         if (!list.length) return null;
         const total = list.reduce((t, p) => t + (stats.get(p.id)?.minutes ?? 0), 0);
         const working = list.filter((p) => stats.get(p.id)?.current).length;
+        const idle = list.filter((p) => !stats.get(p.id)?.minutes).length;
+        const isOpen = open.has(String(sh.key));
         return (
           <View key={String(sh.key)} style={{ gap: 8 }}>
-            <Section>
-              {sh.label} · {list.length} kişi · {formatMinutes(Math.round(total))}
-              {working ? ` · ${working} kişi çalışıyor` : ''}
-            </Section>
-            {list.map((p) => {
-              const st = stats.get(p.id);
-              const min = Math.round(st?.minutes ?? 0);
-              const cur = st?.current;
-              return (
-                <Pressable key={p.id} onPress={() => router.push({ pathname: '/personel-duzenle', params: { id: String(p.id) } })}>
-                  <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 }}>
-                    <View
-                      style={{
-                        width: 10,
-                        height: 10,
-                        borderRadius: 5,
-                        backgroundColor: cur ? colors.green : min ? colors.muted : colors.border,
-                      }}
-                    />
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <Body bold>{p.full_name}</Body>
-                      <Muted>
-                        {[teamName(p), p.department, p.title].filter(Boolean).join(' · ') || '-'}
-                        {cur ? ` · Çalışıyor: ${cur.project_steps?.projects?.code ?? ''} ${cur.project_steps?.name ?? ''}` : ''}
-                      </Muted>
-                    </View>
-                    <View style={{ alignItems: 'flex-end' }}>
-                      <Text style={{ fontSize: 17, fontWeight: '800', color: min ? colors.text : colors.muted }}>
-                        {min ? formatMinutes(min) : '0 dk'}
-                      </Text>
-                      <Muted>{st?.jobs ? `${st.jobs} iş` : 'kayıt yok'}</Muted>
-                    </View>
-                  </Card>
-                </Pressable>
-              );
-            })}
+            <Pressable onPress={() => toggle(String(sh.key))}>
+              <Card
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 10,
+                  borderLeftWidth: 4,
+                  borderLeftColor: working ? colors.green : colors.border,
+                }}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Body bold>{sh.label}</Body>
+                  <Muted>
+                    {list.length} kişi{working ? ` · ${working} çalışıyor` : ''}
+                    {idle ? ` · ${idle} kayıtsız` : ''}
+                  </Muted>
+                </View>
+                <Text style={{ fontSize: 17, fontWeight: '800', color: total ? colors.text : colors.muted }}>
+                  {formatMinutes(Math.round(total))}
+                </Text>
+                <Text style={{ fontSize: 16, color: colors.muted, width: 16 }}>{isOpen ? '▾' : '▸'}</Text>
+              </Card>
+            </Pressable>
+            {isOpen &&
+              list.map((p) => {
+                const st = stats.get(p.id);
+                const min = Math.round(st?.minutes ?? 0);
+                const cur = st?.current;
+                return (
+                  <Pressable
+                    key={p.id}
+                    onPress={() => router.push({ pathname: '/personel-duzenle', params: { id: String(p.id) } })}>
+                    <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 }}>
+                      <View
+                        style={{
+                          width: 10,
+                          height: 10,
+                          borderRadius: 5,
+                          backgroundColor: cur ? colors.green : min ? colors.muted : colors.border,
+                        }}
+                      />
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Body bold>{p.full_name}</Body>
+                        <Muted>
+                          {[teamName(p), p.department, p.title].filter(Boolean).join(' · ') || '-'}
+                          {cur
+                            ? ` · Çalışıyor: ${cur.project_steps?.projects?.code ?? ''} ${cur.project_steps?.name ?? ''}`
+                            : ''}
+                        </Muted>
+                      </View>
+                      <View style={{ alignItems: 'flex-end' }}>
+                        <Text style={{ fontSize: 17, fontWeight: '800', color: min ? colors.text : colors.muted }}>
+                          {min ? formatMinutes(min) : '0 dk'}
+                        </Text>
+                        <Muted>{st?.jobs ? `${st.jobs} iş` : 'kayıt yok'}</Muted>
+                      </View>
+                    </Card>
+                  </Pressable>
+                );
+              })}
           </View>
         );
       })}
       {people.length === 0 && <Empty>Aktif personel yok.</Empty>}
     </Screen>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={{ alignItems: 'center', gap: 2 }}>
+      <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text }}>{value}</Text>
+      <Muted>{label}</Muted>
+    </View>
   );
 }

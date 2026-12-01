@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { ProjectPaints } from '@/components/project-paints';
 import { Delta, isLate, sumDelta, stepDelta, untilText } from '@/components/plan-delta';
 import {
   Badge,
@@ -263,6 +264,8 @@ export default function ProjeDetay() {
           </View>
         );
       })}
+
+      <ProjectPaints projectId={data.project.id} admin={me?.role === 1} />
 
       {me?.role === 1 && data.project.status === 'acik' && (
         <Button title="Projeyi tamamlandı olarak işaretle" kind="ghost" onPress={completeProject} />

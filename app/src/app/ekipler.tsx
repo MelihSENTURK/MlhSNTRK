@@ -5,8 +5,8 @@ import { Body, Button, Card, Chip, ErrorText, Field, Loading, Muted, Screen, Sec
 import { confirm, notify } from '@/lib/confirm';
 import { formatDate } from '@/lib/format';
 import { dayKey, loadHolidays } from '@/lib/overtime';
-import { BREAK_KEYS, parseBreaks, type Breaks } from '@/lib/performance';
-import { baseFor, loadTeams, mondayOf, teamShift, type Team } from '@/lib/shifts';
+import { BREAKS_KEY, clockMin, parseBreaks, type Breaks } from '@/lib/performance';
+import { baseFor, loadTeams, mondayOf, SHIFT_INFO, teamShift, type Team } from '@/lib/shifts';
 import { errorText, supabase } from '@/lib/supabase';
 import type { Personnel } from '@/lib/types';
 import { must, useLoad } from '@/lib/use-load';
@@ -223,36 +223,31 @@ function Holidays({ list, onChange }: { list: { day: string; name: string }[]; o
   );
 }
 
-const toHm = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
-const fromHm = (s: string) => {
-  const m = s.trim().match(/^(\d{1,2})(?::(\d{2}))?$/);
-  return m ? Number(m[1]) * 60 + Number(m[2] ?? 0) : null;
-};
-const clock = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-
-/** Yönetici: çay ve yemek molası (çalışma oranında vakti geçince düşülür) */
+/** Yönetici: her vardiyanın molaları (çay, yemek, çay); çalışma oranında vakti geçince düşülür */
 function BreakSettings({ breaks, onChange }: { breaks: Breaks; onChange: () => void }) {
-  const [teaAt, setTeaAt] = useState(toHm(breaks.teaAt));
-  const [teaMin, setTeaMin] = useState(String(breaks.teaMin));
-  const [lunchAt, setLunchAt] = useState(toHm(breaks.lunchAt));
-  const [lunchMin, setLunchMin] = useState(String(breaks.lunchMin));
+  const [rows, setRows] = useState(() =>
+    Object.fromEntries(
+      [1, 2, 3].map((n) => [n, (breaks[n] ?? []).map((x) => ({ name: x.name, at: x.at, min: String(x.min) }))]),
+    ) as Record<number, { name: string; at: string; min: string }[]>,
+  );
   const [err, setErr] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const v: Partial<Record<keyof Breaks, number | null>> = {
-    teaAt: fromHm(teaAt),
-    teaMin: /^\d+$/.test(teaMin.trim()) ? Number(teaMin) : null,
-    lunchAt: fromHm(lunchAt),
-    lunchMin: /^\d+$/.test(lunchMin.trim()) ? Number(lunchMin) : null,
-  };
-  const ok = Object.values(v).every((x) => x !== null && x !== undefined && x <= 480);
+  const set = (n: number, i: number, v: Partial<{ at: string; min: string }>) =>
+    setRows((r) => ({ ...r, [n]: r[n].map((x, j) => (j === i ? { ...x, ...v } : x)) }));
+  const valid = (x: { at: string; min: string }) => clockMin(x.at) !== null && /^\d{1,3}$/.test(x.min.trim());
+  const ok = [1, 2, 3].every((n) => rows[n].every(valid));
 
   async function save() {
     setErr('');
-    if (!ok) return setErr('Başlangıcı S:DD (ör. 2:00), süreyi dakika olarak yazın');
+    if (!ok) return setErr('Saati SS:DD (ör. 10:00), süreyi dakika olarak yazın');
     setSaving(true);
-    const rows = (Object.keys(BREAK_KEYS) as (keyof Breaks)[]).map((k) => ({ key: BREAK_KEYS[k], value: String(v[k]) }));
-    const { error } = await supabase.from('app_settings').upsert(rows, { onConflict: 'key' });
+    const value = JSON.stringify(
+      Object.fromEntries(
+        [1, 2, 3].map((n) => [n, rows[n].map((x) => ({ name: x.name, at: x.at.trim().replace('.', ':'), min: Number(x.min) }))]),
+      ),
+    );
+    const { error } = await supabase.from('app_settings').upsert({ key: BREAKS_KEY, value }, { onConflict: 'key' });
     setSaving(false);
     if (error) return notify('Kaydedilemedi', errorText(error));
     notify('Kaydedildi', 'Mola saatleri güncellendi.');
@@ -262,38 +257,42 @@ function BreakSettings({ breaks, onChange }: { breaks: Breaks; onChange: () => v
   return (
     <>
       <Muted>
-        8 saatlik vardiyadan çay ve yemek molası düşülünce net çalışma süresi çıkar. Personelin çalışma oranı bu net
-        süreye göre hesaplanır; mola vakti geçince düşülür. Başlangıç, vardiya başından itibaren süredir.
+        Her vardiyada iki çay ve bir yemek molası var. 8 saatten molalar düşülünce net çalışma süresi çıkar; personelin
+        çalışma oranı bu net süreye göre hesaplanır ve mola vakti geçince düşülür.
       </Muted>
-      <Card style={{ gap: 8 }}>
-        <Body bold>Çay molası</Body>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <View style={{ flex: 1 }}><Field label="Vardiya başından sonra" value={teaAt} onChangeText={setTeaAt} /></View>
-          <View style={{ flex: 1 }}><Field label="Süre (dk)" value={teaMin} onChangeText={setTeaMin} keyboardType="number-pad" /></View>
-        </View>
-        <Body bold>Yemek molası</Body>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <View style={{ flex: 1 }}><Field label="Vardiya başından sonra" value={lunchAt} onChangeText={setLunchAt} /></View>
-          <View style={{ flex: 1 }}><Field
-            label="Süre (dk)"
-            value={lunchMin}
-            onChangeText={setLunchMin}
-            keyboardType="number-pad" /></View>
-        </View>
-        {ok && (
-          <Muted>
-            Net vardiya: {toHm(480 - (v.teaMin ?? 0) - (v.lunchMin ?? 0))} saat{'\n'}
-            {[1, 2, 3]
-              .map((n) => {
-                const st = (n === 1 ? 0 : n === 2 ? 8 : 16) * 60;
-                return `${n}. vardiya: çay ${clock(st + v.teaAt!)}, yemek ${clock(st + v.lunchAt!)}`;
-              })
-              .join('\n')}
-          </Muted>
-        )}
-        {!!err && <ErrorText>{err}</ErrorText>}
-        <Button title="Kaydet" loading={saving} onPress={save} />
-      </Card>
+      {[1, 2, 3].map((n) => {
+        const net = 480 - rows[n].reduce((t, x) => t + (Number(x.min) || 0), 0);
+        return (
+          <Card key={n} style={{ gap: 8 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Body bold>{SHIFT_INFO[n].label}</Body>
+              <Muted>
+                {SHIFT_INFO[n].hours} · net {Math.floor(net / 60)} sa{net % 60 ? ` ${net % 60} dk` : ''}
+              </Muted>
+            </View>
+            {rows[n].map((x, i) => (
+              <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+                <View style={{ width: 64, paddingBottom: 12 }}>
+                  <Body bold>{x.name}</Body>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Field label={i ? '' : 'Saat'} value={x.at} onChangeText={(v) => set(n, i, { at: v })} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Field
+                    label={i ? '' : 'Süre (dk)'}
+                    value={x.min}
+                    keyboardType="number-pad"
+                    onChangeText={(v) => set(n, i, { min: v })}
+                  />
+                </View>
+              </View>
+            ))}
+          </Card>
+        );
+      })}
+      {!!err && <ErrorText>{err}</ErrorText>}
+      <Button title="Kaydet" loading={saving} onPress={save} />
     </>
   );
 }

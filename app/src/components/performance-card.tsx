@@ -57,7 +57,7 @@ export function PerformanceCard({ me, refreshKey }: { me: Personnel; refreshKey?
       {kind === 'gun' && (
         <Muted>
           {t
-            ? `${t.shift}. vardiya ${fmtClock(t.start)}-${fmtClock(t.end)} · çay ${fmtClock(t.start + b.teaAt * 60000)} (${b.teaMin} dk) · yemek ${fmtClock(t.start + b.lunchAt * 60000)} (${b.lunchMin} dk)`
+            ? `${t.shift}. vardiya ${fmtClock(t.start)}-${fmtClock(t.end)} · ${b.map((x) => `${x.name.toLowerCase()} ${x.at} (${x.min} dk)`).join(' · ')}`
             : 'Bugün vardiyan yok (Pazar, resmi tatil ya da vardiya tanımsız).'}
         </Muted>
       )}

@@ -5,16 +5,14 @@
 -- Verim (adım bazında) = adımın planlanan süresi / o adıma tüm personelin harcadığı toplam süre.
 --   4 saatlik adımı 1 kişi 2 saatte bitirdiyse %200; 1 saatlik adımı 2 kişi 1'er saatte bitirdiyse %50.
 --
--- Molalar app_settings'te tutulur (yönetici "Ekipler ve tatiller" ekranından değiştirir):
---   mola_cay_dk          çay molası süresi (dk)
---   mola_cay_baslangic   vardiya başlangıcından kaç dk sonra
---   mola_yemek_dk        yemek molası süresi (dk)
---   mola_yemek_baslangic vardiya başlangıcından kaç dk sonra
-insert into app_settings (key, value) values
-  ('mola_cay_dk', '15'),
-  ('mola_cay_baslangic', '120'),
-  ('mola_yemek_dk', '30'),
-  ('mola_yemek_baslangic', '240')
+-- Molalar app_settings'te 'molalar' anahtarında, vardiya bazlı JSON olarak tutulur
+-- (yönetici "Ekipler ve tatiller > Molalar" ekranından değiştirir). Her vardiyada çay, yemek, çay:
+--   {"1":[{"name":"Çay","at":"02:00","min":15}, ...], "2":[...], "3":[...]}
+insert into app_settings (key, value) values ('molalar', '{
+  "1":[{"name":"Çay","at":"02:00","min":15},{"name":"Yemek","at":"04:00","min":30},{"name":"Çay","at":"06:00","min":15}],
+  "2":[{"name":"Çay","at":"10:00","min":15},{"name":"Yemek","at":"12:00","min":30},{"name":"Çay","at":"14:00","min":15}],
+  "3":[{"name":"Çay","at":"18:00","min":15},{"name":"Yemek","at":"20:00","min":30},{"name":"Çay","at":"22:00","min":15}]
+}')
 on conflict (key) do nothing;
 
 -- Personelin kendi iş kayıtları ve adımın toplam süresi.

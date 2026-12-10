@@ -226,10 +226,17 @@ export function seed(): Record<string, Row[]> {
   const pad = (n: number) => String(n).padStart(2, '0');
   const app_settings: Row[] = [
     { key: 'rotation_anchor', value: `${monday.getFullYear()}-${pad(monday.getMonth() + 1)}-${pad(monday.getDate())}` },
-    { key: 'mola_cay_dk', value: '15' },
-    { key: 'mola_cay_baslangic', value: '120' },
-    { key: 'mola_yemek_dk', value: '30' },
-    { key: 'mola_yemek_baslangic', value: '240' },
+    {
+      key: 'molalar',
+      value: JSON.stringify(
+        Object.fromEntries(
+          [[1, '02:00', '04:00', '06:00'], [2, '10:00', '12:00', '14:00'], [3, '18:00', '20:00', '22:00']].map(([n, a, b, c]) => [
+            n,
+            [{ name: 'Çay', at: a, min: 15 }, { name: 'Yemek', at: b, min: 30 }, { name: 'Çay', at: c, min: 15 }],
+          ]),
+        ),
+      ),
+    },
   ];
   const teams: Row[] = [
     { id: 1, name: 'Gündüz ekibi', fixed_shift: 2, base_shift: null, sort_order: 0, is_active: true },

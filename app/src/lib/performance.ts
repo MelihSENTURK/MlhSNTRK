@@ -10,23 +10,46 @@ import { must } from './use-load';
  * Pazar, resmi tatiller ve onaylı izinler hesaba girmez. Mesailer (vardiya dışı) bu orana girmez.
  */
 
-export type Breaks = { teaMin: number; teaAt: number; lunchMin: number; lunchAt: number };
-export const DEFAULT_BREAKS: Breaks = { teaMin: 15, teaAt: 120, lunchMin: 30, lunchAt: 240 };
-export const BREAK_KEYS: Record<keyof Breaks, string> = {
-  teaMin: 'mola_cay_dk',
-  teaAt: 'mola_cay_baslangic',
-  lunchMin: 'mola_yemek_dk',
-  lunchAt: 'mola_yemek_baslangic',
+/** Mola: ad (Çay / Yemek), saat ("10:00") ve süre (dk). Her vardiyanın kendi molaları var. */
+export type BreakItem = { name: string; at: string; min: number };
+export type Breaks = Record<number, BreakItem[]>;
+const three = (a: string, b: string, c: string): BreakItem[] => [
+  { name: 'Çay', at: a, min: 15 },
+  { name: 'Yemek', at: b, min: 30 },
+  { name: 'Çay', at: c, min: 15 },
+];
+export const DEFAULT_BREAKS: Breaks = {
+  1: three('02:00', '04:00', '06:00'),
+  2: three('10:00', '12:00', '14:00'),
+  3: three('18:00', '20:00', '22:00'),
+};
+export const BREAKS_KEY = 'molalar';
+
+/** "10:00" → günün dakikası; geçersizse null */
+export const clockMin = (s: string) => {
+  const m = String(s).trim().match(/^(\d{1,2})[:.](\d{2})$/);
+  if (!m) return null;
+  const v = Number(m[1]) * 60 + Number(m[2]);
+  return Number(m[1]) < 24 && Number(m[2]) < 60 ? v : null;
 };
 
 export function parseBreaks(settings: { key: string; value: string }[]): Breaks {
-  const b = { ...DEFAULT_BREAKS };
-  for (const k of Object.keys(BREAK_KEYS) as (keyof Breaks)[]) {
-    const v = Number(settings.find((s) => s.key === BREAK_KEYS[k])?.value);
-    if (Number.isFinite(v) && v >= 0) b[k] = v;
+  const raw = settings.find((s) => s.key === BREAKS_KEY)?.value;
+  if (!raw) return DEFAULT_BREAKS;
+  try {
+    const v = JSON.parse(raw) as Record<string, BreakItem[]>;
+    const out: Breaks = { ...DEFAULT_BREAKS };
+    for (const n of [1, 2, 3])
+      if (Array.isArray(v[n]))
+        out[n] = v[n].filter((x) => x && clockMin(x.at) !== null && Number(x.min) >= 0).map((x) => ({ name: String(x.name || 'Mola'), at: x.at, min: Number(x.min) }));
+    return out;
+  } catch {
+    return DEFAULT_BREAKS;
   }
-  return b;
 }
+
+/** Vardiyanın net süresi (8 saat − molalar), dk */
+export const netShift = (b: Breaks, shift: number) => 480 - (b[shift] ?? []).reduce((t, x) => t + x.min, 0);
 
 /** Performans hesabı için ortak veriler: ekipler, molalar, resmi tatiller */
 export type PerfContext = { teams: TeamInfo; breaks: Breaks; holidays: Set<string> };
@@ -55,11 +78,14 @@ export function shiftDay(p: Personnel, day: Date, ctx: PerfContext): ShiftDay | 
   const d = new Date(day);
   d.setHours(info.start, 0, 0, 0);
   const start = d.getTime();
-  const b = ctx.breaks;
-  const breaks: Range[] = [
-    [start + b.teaAt * MIN, start + (b.teaAt + b.teaMin) * MIN],
-    [start + b.lunchAt * MIN, start + (b.lunchAt + b.lunchMin) * MIN],
-  ].filter(([x, y]) => y > x) as Range[];
+  const day0 = new Date(day);
+  day0.setHours(0, 0, 0, 0);
+  const breaks: Range[] = (ctx.breaks[shift] ?? [])
+    .filter((x) => x.min > 0)
+    .map((x) => {
+      const at = day0.getTime() + clockMin(x.at)! * MIN;
+      return [at, at + x.min * MIN] as Range;
+    });
   return { shift, start, end: start + 8 * 60 * MIN, breaks };
 }
 
@@ -183,5 +209,5 @@ export async function loadMyPerformance(me: Personnel, kind: 'gun' | 'hafta') {
     earned += (l.planned_minutes * m) / Number(l.step_minutes);
   }
   const today = shiftDay(me, new Date(), ctx);
-  return { ...u, earned, measured, logs, today, breaks: ctx.breaks };
+  return { ...u, earned, measured, logs, today, breaks: today ? (ctx.breaks[today.shift] ?? []) : [] };
 }

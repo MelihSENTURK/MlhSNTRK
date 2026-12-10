@@ -1,3 +1,5 @@
+import { dayKey } from './overtime';
+import { utilization, type PerfContext } from './performance';
 import { supabase } from './supabase';
 import type { Personnel } from './types';
 import { must } from './use-load';
@@ -86,6 +88,8 @@ export type PersonStats = {
   logs: ReportLog[]; // döneme düşen iş kayıtları
   finished: ReportLog[]; // dönemde bitirdiği iş kayıtları
   current: ReportLog | null;
+  avail: number; // vardiyanın geçen net süresi (molalar ve izinler hariç)
+  worked: number; // bu süre içinde açık iş kaydı (çalışma oranı = worked / avail)
   material: MaterialReq[];
   leave: LeaveReq[];
 };
@@ -100,7 +104,18 @@ const overlap = (l: { started_at: string; finished_at: string | null }, a: numbe
   return e > s ? (e - s) / 60000 : 0;
 };
 
-export async function loadReport(people: Personnel[], start: Date, end: Date) {
+/** Günlük özet satırı */
+export type DayStats = {
+  minutes: number;
+  earned: number;
+  measured: number;
+  avail: number;
+  worked: number;
+  finished: number;
+  people: Set<number>;
+};
+
+export async function loadReport(people: Personnel[], start: Date, end: Date, ctx?: PerfContext) {
   const from = start.toISOString();
   const to = end.toISOString();
   const ids = people.map((p) => p.id);
@@ -152,6 +167,8 @@ export async function loadReport(people: Personnel[], start: Date, end: Date) {
       logs: [],
       finished: [],
       current: null,
+      avail: 0,
+      worked: 0,
       material: [],
       leave: [],
     });
@@ -170,22 +187,73 @@ export async function loadReport(people: Personnel[], start: Date, end: Date) {
       st.earned += (step.planned_minutes * m) / total;
     }
   }
+  // Günlük kırılım (hafta/ay görünümü için)
+  const daily = new Map<string, DayStats>();
+  const dayOf = (k: string) => {
+    let d = daily.get(k);
+    if (!d) daily.set(k, (d = { minutes: 0, earned: 0, measured: 0, avail: 0, worked: 0, finished: 0, people: new Set() }));
+    return d;
+  };
+  const days: [string, number, number][] = [];
+  for (const d = new Date(start); d < end; d.setDate(d.getDate() + 1)) {
+    const n = new Date(d);
+    n.setDate(n.getDate() + 1);
+    days.push([dayKey(d), d.getTime(), n.getTime()]);
+  }
+  for (const l of logs) {
+    const step = l.project_steps;
+    const total = stepTotal.get(l.project_step_id) ?? 0;
+    const done = step?.status === 'bitti' && total > 0;
+    for (const [k, x, y] of days) {
+      const m = overlap(l, x, y);
+      if (m <= 0) continue;
+      const d = dayOf(k);
+      d.minutes += m;
+      d.people.add(l.personnel_id);
+      if (done) {
+        d.measured += m;
+        d.earned += (step!.planned_minutes * m) / total;
+      }
+    }
+    if (l.finished_at) {
+      const f = new Date(l.finished_at);
+      if (f >= start && f < end) dayOf(dayKey(f)).finished++;
+    }
+  }
+  // Çalışma oranı: vardiya penceresi, molalar ve onaylı izinler
+  if (ctx)
+    for (const p of people) {
+      const st = stats.get(p.id)!;
+      const leaves = leave
+        .filter((r) => r.requester_id === p.id && r.status === 'onaylandi')
+        .map((r) => ({ started_at: r.start_at, finished_at: r.end_at }));
+      const u = utilization(p, st.logs, start, end, ctx, leaves, Date.now(), (k, x) => {
+        const d = dayOf(k);
+        d.avail += x.avail;
+        d.worked += x.worked;
+      });
+      st.avail = u.avail;
+      st.worked = u.worked;
+    }
+
   for (const r of material) stats.get(r.requester_id)?.material.push(r);
   for (const r of leave) stats.get(r.requester_id)?.leave.push(r);
   for (const st of stats.values()) st.logs.sort((x, y) => x.started_at.localeCompare(y.started_at));
 
-  return { stats, balances: new Map(balances.map((x) => [x.personnel_id, x])) };
+  return { stats, daily, balances: new Map(balances.map((x) => [x.personnel_id, x])) };
 }
 
 export type Report = Awaited<ReturnType<typeof loadReport>>;
 
 export function sumStats(list: (PersonStats | undefined)[]) {
-  const t = { minutes: 0, earned: 0, measured: 0, finished: 0, material: 0, leave: 0, working: 0 };
+  const t = { minutes: 0, earned: 0, measured: 0, avail: 0, worked: 0, finished: 0, material: 0, leave: 0, working: 0 };
   for (const s of list) {
     if (!s) continue;
     t.minutes += s.minutes;
     t.earned += s.earned;
     t.measured += s.measured;
+    t.avail += s.avail;
+    t.worked += s.worked;
     t.finished += s.finished.length;
     t.material += s.material.length;
     t.leave += s.leave.length;

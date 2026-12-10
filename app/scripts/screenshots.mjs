@@ -23,6 +23,8 @@ await mkdir(out, { recursive: true });
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'tr-TR', timezoneId: 'Europe/Istanbul' });
 const page = await ctx.newPage();
+// Ekran görüntüleri hep aynı saatte: Çarşamba 13:00 (performans kartında çalışma oranı anlamlı görünsün)
+await page.clock.setFixedTime(new Date('2026-12-09T13:00:00+03:00'));
 page.on('dialog', (d) => d.accept());
 page.on('pageerror', (e) => console.error('HATA', page.url(), e.stack?.split('\n').slice(0,4).join(' | ')));
 
@@ -69,6 +71,8 @@ await shot('giris-yonetici-sifre');
 // Personel
 await loginAs('Personel');
 await shot('personel-islerim-devam-eden-is');
+await page.getByText(/İşlerim \(/).first().click();
+await shot('personel-performansim-isler');
 await click('İşi bitir');
 await shot('personel-islerim-is-bitince');
 await click('Malzeme talebi oluştur');
@@ -107,6 +111,8 @@ await go('/ekibim');
 await shot('postabasi-ekibim');
 await click('Mehmet Kaya');
 await shot('postabasi-ekibim-kisi-detay');
+await click('Hafta');
+await shot('postabasi-ekibim-hafta');
 
 // Yönetici
 await loginAs('Yönetici');
@@ -194,6 +200,8 @@ await go('/ekipler');
 await shot('yonetici-ekipler');
 await click('Resmi tatiller (8)');
 await shot('yonetici-resmi-tatiller');
+await click('Molalar');
+await shot('yonetici-molalar');
 await loginAs('Ustabaşı');
 await shot('ustabasi-ana-ekran');
 await go('/stok');
@@ -213,7 +221,7 @@ await go('/mesailerim');
 await shot('postabasi-mesailerim');
 await go('/mesai');
 await shot('postabasi-mesai-listesi');
-await click('Kasım 2026');
+await page.getByText(/^(Ekim|Kasım|Aralık) 2026$/).first().click({ timeout: 3000 }).catch(() => {});
 await shot('postabasi-mesai-gecmis-acik');
 await go('/mesai/3');
 await click('+ Personel ekle');

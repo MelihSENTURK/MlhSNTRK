@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { Eff, EffNote, PeriodBar, PersonCard, Tiles, mins } from '@/components/report-ui';
+import { DailyTable, Eff, EffNote, PeriodBar, PersonCard, Rate, Tiles, mins } from '@/components/report-ui';
 import {
   Card,
   Empty,
@@ -14,6 +14,7 @@ import {
   groupHeader,
   colors,
 } from '@/components/ui';
+import { loadPerfContext } from '@/lib/performance';
 import { SHIFTS, loadReport, periodRange, sumStats, type PeriodKind, type PersonStats } from '@/lib/report';
 import { loadTeams, personShift } from '@/lib/shifts';
 import { supabase } from '@/lib/supabase';
@@ -49,7 +50,8 @@ export default function Raporlar() {
       await must<Personnel[]>(supabase.from('personnel').select('*').eq('is_active', true).order('full_name'))
     ).filter((p) => p.role !== 1);
     const { start, end } = periodRange(kind, offset);
-    const [report, teams] = await Promise.all([loadReport(people, start, end), loadTeams()]);
+    const teams = await loadTeams();
+    const report = await loadReport(people, start, end, await loadPerfContext(teams));
     // Dönemin ilk haftasındaki vardiya (ekip döngüsü haftalık)
     const shiftOf = new Map(people.map((p) => [p.id, personShift(p, start, teams)]));
     return { people, shiftOf, teams, ...report };
@@ -80,10 +82,10 @@ export default function Raporlar() {
       <Tiles
         items={[
           ['Toplam çalışma', mins(all.minutes)],
-          ['Ortalama verim', <Eff key="e" s={all} />],
+          ['Çalışma oranı', <Rate key="r" s={all} />],
+          ['Genel verim', <Eff key="e" s={all} />],
           ['Biten iş', String(all.finished)],
           ['Malzeme talebi', String(all.material)],
-          ['İzin kaydı', String(all.leave)],
           ['Şu an çalışan', String(all.working)],
         ]}
       />
@@ -108,7 +110,14 @@ export default function Raporlar() {
                 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Text style={{ flex: 1, fontWeight: '800', fontSize: 17, color: colors.text }}>{sh.label}</Text>
-                  <Eff s={t} />
+                  <View style={{ alignItems: 'center' }}>
+                    <Rate s={t} />
+                    <Muted>oran</Muted>
+                  </View>
+                  <View style={{ alignItems: 'center' }}>
+                    <Eff s={t} />
+                    <Muted>verim</Muted>
+                  </View>
                   <Text style={{ color: colors.muted, fontSize: 16 }}>{expanded ? '▾' : '▸'}</Text>
                 </View>
                 <Muted>
@@ -142,6 +151,12 @@ export default function Raporlar() {
         );
       })}
       {people.length === 0 && <Empty>Aktif personel yok.</Empty>}
+      {kind !== 'gun' && (
+        <>
+          <Section>Günlük özet</Section>
+          <DailyTable daily={data?.daily} />
+        </>
+      )}
       <EffNote />
     </Screen>
   );

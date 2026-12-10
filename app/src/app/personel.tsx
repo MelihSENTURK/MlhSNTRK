@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { CurrentWork } from '@/components/current-work';
 import { RequestMenu } from '@/components/menu';
 import { OvertimeCard } from '@/components/overtime-card';
+import { PerformanceCard } from '@/components/performance-card';
 import { Body, Button, Card, Empty, ErrorText, Loading, Screen, Section, colors } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { loadMyOvertime } from '@/lib/overtime';
@@ -51,6 +52,7 @@ export default function PersonelHome() {
       <ErrorText>{error}</ErrorText>
       <OvertimeCard plans={data?.overtime} onChange={reload} />
       <CurrentWork log={data?.open ?? null} onChanged={reload} />
+      {me && <PerformanceCard me={me} refreshKey={data?.open?.id ?? 0} />}
 
       {/* Devam eden iş bitene kadar diğer işler gösterilmez */}
       {!hasOpen && (

@@ -526,6 +526,32 @@ function rpcRun(name: string, a: Row): any {
       Object.assign(p, { status: 'kapandi', closed_at: nowIso() });
       return null;
     }
+    case 'my_performance': {
+      if (!who) return [];
+      const from = a.p_from ?? new Date(Date.now() - 86400000).toISOString();
+      const to = a.p_to ?? nowIso();
+      const end = (w: Row) => (w.finished_at ? new Date(w.finished_at).getTime() : Date.now());
+      return db.work_logs
+        .filter((w) => w.personnel_id === who.id && w.started_at < to && (!w.finished_at || w.finished_at >= from))
+        .map((w) => {
+          const st = db.project_steps.find((x) => x.id === w.project_step_id);
+          const all = db.work_logs.filter((x) => x.project_step_id === w.project_step_id);
+          return {
+            id: w.id,
+            started_at: w.started_at,
+            finished_at: w.finished_at,
+            project_step_id: w.project_step_id,
+            project_code: db.projects.find((x) => x.id === st?.project_id)?.code ?? null,
+            product: db.products.find((x) => x.id === st?.product_id)?.name ?? null,
+            step: st?.name ?? null,
+            step_status: st?.status ?? 'bekliyor',
+            planned_minutes: st?.planned_minutes ?? 0,
+            step_minutes: all.reduce((t, x) => t + (end(x) - new Date(x.started_at).getTime()) / 60000, 0),
+            step_people: new Set(all.map((x) => x.personnel_id)).size,
+          };
+        })
+        .sort((x, y) => x.started_at.localeCompare(y.started_at));
+    }
     case 'my_work_logs': {
       if (!who) return [];
       const from = a.p_from ?? new Date(Date.now() - 60 * 86400000).toISOString();

@@ -154,6 +154,9 @@ export function seed(): Record<string, Row[]> {
     { id: 13, personnel_id: 8, project_step_id: k[0].id, started_at: ago(760), finished_at: ago(700) },
     { id: 14, personnel_id: 5, project_step_id: k[2].id, started_at: ago(1440 + 300), finished_at: ago(1440 + 150) },
     { id: 15, personnel_id: 4, project_step_id: k[3].id, started_at: ago(1440 + 300), finished_at: ago(1440 + 200) },
+    { id: 16, personnel_id: 3, project_step_id: project_steps[1].id, started_at: ago(300), finished_at: ago(262) },
+    { id: 17, personnel_id: 3, project_step_id: k[1].id, started_at: ago(1440 + 290), finished_at: ago(1440 + 60) },
+    { id: 18, personnel_id: 5, project_step_id: project_steps[3].id, started_at: ago(300), finished_at: ago(282) },
   ];
   const material_categories: Row[] = ['Zımpara', 'Kişisel koruyucu', 'Maskeleme', 'Ekipman', 'Boya ve sarf', 'Boya'].map(
     (name, i) => ({ id: i + 1, name, sort_order: i + 1 }),
@@ -223,6 +226,10 @@ export function seed(): Record<string, Row[]> {
   const pad = (n: number) => String(n).padStart(2, '0');
   const app_settings: Row[] = [
     { key: 'rotation_anchor', value: `${monday.getFullYear()}-${pad(monday.getMonth() + 1)}-${pad(monday.getDate())}` },
+    { key: 'mola_cay_dk', value: '15' },
+    { key: 'mola_cay_baslangic', value: '120' },
+    { key: 'mola_yemek_dk', value: '30' },
+    { key: 'mola_yemek_baslangic', value: '240' },
   ];
   const teams: Row[] = [
     { id: 1, name: 'Gündüz ekibi', fixed_shift: 2, base_shift: null, sort_order: 0, is_active: true },

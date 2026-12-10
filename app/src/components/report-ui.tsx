@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { formatDate, formatMinutes } from '@/lib/format';
-import { efficiency, periodLabel, type Balance, type PeriodKind, type PersonStats } from '@/lib/report';
+import { workRate } from '@/lib/performance';
+import { efficiency, periodLabel, type Balance, type DayStats, type PeriodKind, type PersonStats } from '@/lib/report';
 import type { Personnel } from '@/lib/types';
 import { Button, Card, Chip, Muted, colors } from './ui';
 
@@ -69,6 +70,68 @@ export function Eff({ s, size = 17 }: { s: { earned: number; measured: number };
   return <Text style={{ fontSize: size, fontWeight: '800', color: c }}>%{e}</Text>;
 }
 
+/** Çalışma oranı yüzdesi: %85 ve üstü yeşil, %70-84 turuncu, altı kırmızı */
+export function Rate({ s, size = 17 }: { s: { avail: number; worked: number }; size?: number }) {
+  const r = workRate(s);
+  if (r === null) return <Text style={{ fontSize: size, fontWeight: '800', color: colors.muted }}>–</Text>;
+  const c = r >= 85 ? colors.green : r >= 70 ? colors.amber : colors.red;
+  return <Text style={{ fontSize: size, fontWeight: '800', color: c }}>%{r}</Text>;
+}
+
+const DAY_NAMES = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
+
+/** Günlük özet: her gün için çalışma, çalışma oranı, verim ve biten iş */
+export function DailyTable({ daily }: { daily: Map<string, DayStats> | undefined }) {
+  const rows = [...(daily?.entries() ?? [])]
+    .filter(([, d]) => d.minutes >= 1 || d.avail >= 1)
+    .sort((a, b) => b[0].localeCompare(a[0]));
+  if (!rows.length) return <Muted>Bu dönemde kayıt yok.</Muted>;
+  return (
+    <Card style={{ gap: 0, paddingVertical: 4 }}>
+      <View style={{ flexDirection: 'row', gap: 8, paddingVertical: 6 }}>
+        <View style={{ flex: 1 }}>
+          <Muted>Gün</Muted>
+        </View>
+        <View style={{ width: 70, alignItems: 'flex-end' }}>
+          <Muted>Çalışma</Muted>
+        </View>
+        <View style={{ width: 48, alignItems: 'center' }}>
+          <Muted>Oran</Muted>
+        </View>
+        <View style={{ width: 48, alignItems: 'center' }}>
+          <Muted>Verim</Muted>
+        </View>
+        <View style={{ width: 34, alignItems: 'flex-end' }}>
+          <Muted>İş</Muted>
+        </View>
+      </View>
+      {rows.map(([k, d]) => {
+        const date = new Date(`${k}T12:00:00`);
+        return (
+          <View
+            key={k}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 7, borderTopWidth: 1, borderTopColor: colors.border }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontWeight: '700', color: colors.text }}>
+                {k.slice(8, 10)}.{k.slice(5, 7)} {DAY_NAMES[date.getDay()]}
+              </Text>
+              <Muted>{d.people.size} kişi</Muted>
+            </View>
+            <Text style={{ width: 70, textAlign: 'right', fontWeight: '700', color: colors.text }}>{mins(d.minutes)}</Text>
+            <View style={{ width: 48, alignItems: 'center' }}>
+              <Rate s={d} size={15} />
+            </View>
+            <View style={{ width: 48, alignItems: 'center' }}>
+              <Eff s={d} size={15} />
+            </View>
+            <Text style={{ width: 34, textAlign: 'right', color: colors.text }}>{d.finished}</Text>
+          </View>
+        );
+      })}
+    </Card>
+  );
+}
+
 /** Özet kutuları */
 export function Tiles({ items }: { items: [string, React.ReactNode][] }) {
   return (
@@ -126,6 +189,10 @@ export function PersonCard({ p, st, bal }: { p: Personnel; st: PersonStats | und
             <Muted>{st?.finished.length ?? 0} iş bitti</Muted>
           </View>
           <View style={{ alignItems: 'center', width: 52 }}>
+            <Rate s={st ?? { avail: 0, worked: 0 }} />
+            <Muted>oran</Muted>
+          </View>
+          <View style={{ alignItems: 'center', width: 52 }}>
             <Eff s={st ?? { earned: 0, measured: 0 }} />
             <Muted>verim</Muted>
           </View>
@@ -139,6 +206,11 @@ export function PersonCard({ p, st, bal }: { p: Personnel; st: PersonStats | und
         )}
         {open && st && (
           <View style={{ gap: 6, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 8 }}>
+            {st.avail >= 1 && (
+              <Muted>
+                Çalışma oranı: vardiyanın net {mins(st.avail)} süresinin {mins(st.worked)} kadarında iş kaydı açık
+              </Muted>
+            )}
             <Text style={{ fontWeight: '700', color: colors.text }}>İşler</Text>
             {st.logs.length === 0 && <Muted>Bu dönemde iş kaydı yok.</Muted>}
             {st.logs.map((l) => {
@@ -192,8 +264,10 @@ export function PersonCard({ p, st, bal }: { p: Personnel; st: PersonStats | und
 export function EffNote() {
   return (
     <Muted>
-      Verim: biten adımlarda plan süresinin, o adıma harcanan süreye oranı (birden çok kişi çalıştıysa süreyle
-      paylaştırılır). %100 = plana göre, üstü daha hızlı. Devam eden adımlar bitince hesaba girer.
+      Oran (çalışma oranı): vardiyanın şu ana kadar geçen net süresinde (çay ve yemek molası, Pazar, resmi tatil ve
+      onaylı izin hariç) iş kaydı açık geçen sürenin payı. Mesailer bu orana girmez.{'\n'}Verim: biten adımlarda plan
+      süresinin, o adıma tüm personelin harcadığı toplam süreye oranı (4 saatlik işi 1 kişi 2 saatte bitirdiyse %200; 1
+      saatlik işi 2 kişi 1'er saatte bitirdiyse %50). Devam eden adımlar bitince hesaba girer.
     </Muted>
   );
 }

@@ -377,6 +377,16 @@ function rpcRun(name: string, a: Row): any {
         });
       return null;
     }
+    case 'extend_step': {
+      const s = db.project_steps.find((x) => x.id === a.p_step && x.status === 'aktif');
+      if (!s) throw new Error('Adım aktif değil');
+      s.extra_minutes = (s.extra_minutes ?? 0) + a.p_hours * 60;
+      s.overdue_notified_at = null;
+      return null;
+    }
+    case 'save_push_token':
+    case 'delete_push_token':
+      return null;
     case 'set_step_status': {
       const s = db.project_steps.find((x) => x.id === a.p_step);
       if (!s) throw new Error('Adım yok');

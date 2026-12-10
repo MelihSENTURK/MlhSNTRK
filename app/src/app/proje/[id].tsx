@@ -33,6 +33,13 @@ const STATUS: Record<StepStatus, { label: string; color: string }> = {
   bitti: { label: 'Bitti', color: colors.blue },
 };
 
+/** Aktif adımın planlanan süresi (+ ek süre) doldu mu */
+const isOverdue = (s: ProjectStep) =>
+  s.status === 'aktif' &&
+  !!s.started_at &&
+  s.planned_minutes > 0 &&
+  minutesSince(s.started_at) > s.planned_minutes + (s.extra_minutes ?? 0);
+
 type OpenLog = { project_step_id: number; started_at: string; personnel: { full_name: string } | null };
 
 /** Rol 1-2: projenin ürün bazında adımları; adımı başlat / bitir. */
@@ -84,6 +91,14 @@ export default function ProjeDetay() {
     } else {
       go();
     }
+  }
+
+  async function extend(step: ProjectStep, hours: number) {
+    setBusy(step.id);
+    const { error: e } = await supabase.rpc('extend_step', { p_step: step.id, p_hours: hours });
+    setBusy(null);
+    if (e) notify('Hata', errorText(e));
+    else reload();
   }
 
   async function completeProject() {
@@ -148,7 +163,9 @@ export default function ProjeDetay() {
         const ps = data.steps.filter((x) => x.products?.name === p);
         const done = ps.filter((x) => x.status === 'bitti');
         const active = ps.filter((x) => x.status === 'aktif');
-        const expanded = open.has(p) || products.length === 1;
+        // Süresi aşılan adımı olan ürün açık gelir (bildirime basınca doğrudan görünsün)
+        const defaultOpen = products.length === 1 || ps.some(isOverdue);
+        const expanded = open.has(p) ? !defaultOpen : defaultOpen;
         return (
           <View key={p} style={{ gap: 8 }}>
             <Pressable onPress={() => toggle(p)} accessibilityRole="button">
@@ -215,13 +232,25 @@ export default function ProjeDetay() {
                         <Badge label="Bitti" color={STATUS.bitti.color} />
                       </Card>
                     );
+                  const over = isOverdue(s);
+                  const total = s.planned_minutes + (s.extra_minutes ?? 0);
                   return (
-                    <Card key={s.id} style={{ borderLeftWidth: 4, borderLeftColor: STATUS[s.status].color }}>
+                    <Card
+                      key={s.id}
+                      style={{
+                        borderLeftWidth: 4,
+                        borderLeftColor: over ? colors.red : STATUS[s.status].color,
+                        ...(over && { borderColor: colors.red, borderWidth: 2, borderLeftWidth: 4 }),
+                      }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                         <View style={{ flex: 1, gap: 2 }}>
                           <Body bold>{s.name}</Body>
                           <Muted>
                             {s.coat_name} · Plan {formatMinutes(s.planned_minutes)}
+                            {s.extra_minutes ? ` + ${formatMinutes(s.extra_minutes)} ek süre` : ''}
+                            {s.status === 'aktif' && s.started_at && !over && total > 0
+                              ? ` · ${formatMinutes(Math.max(0, total - minutesSince(s.started_at)))} kaldı`
+                              : ''}
                           </Muted>
                           {s.started_at && (
                             <Muted>
@@ -248,6 +277,12 @@ export default function ProjeDetay() {
                           {waitingFor && <Muted>Önce "{waitingFor.name}" bitmeli</Muted>}
                         </>
                       )}
+                      {over && s.started_at && (
+                        <Text style={{ color: colors.red, fontWeight: '800' }}>
+                          ⚠ Planlanan süre aşıldı ({formatMinutes(minutesSince(s.started_at) - total)} geçti). Bitti
+                          ise bitirin, bitmediyse ek süre verin.
+                        </Text>
+                      )}
                       {canEdit && s.status === 'aktif' && (
                         <Button
                           title="Bitir"
@@ -255,6 +290,20 @@ export default function ProjeDetay() {
                           loading={busy === s.id}
                           onPress={() => setStatus(s, 'bitti')}
                         />
+                      )}
+                      {canEdit && over && (
+                        <View style={{ flexDirection: 'row', gap: 8 }}>
+                          {[1, 2, 3].map((h) => (
+                            <Button
+                              key={h}
+                              title={`+${h} sa`}
+                              kind="secondary"
+                              style={{ flex: 1 }}
+                              disabled={busy === s.id}
+                              onPress={() => extend(s, h)}
+                            />
+                          ))}
+                        </View>
                       )}
                     </Card>
                   );

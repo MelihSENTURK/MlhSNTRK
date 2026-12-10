@@ -41,6 +41,14 @@ jobs:
 
       - run: npm ci
 
+      # Bildirimler (FCM): Firebase'den indirilen google-services.json, GOOGLE_SERVICES_JSON sırrına yapıştırılır.
+      # Sır yoksa APK bildirimsiz derlenir.
+      - name: Firebase yapılandırması
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json; echo "google-services.json yazıldı"; else echo "GOOGLE_SERVICES_JSON yok: bildirimsiz derleniyor"; fi
+
       - name: Yerel Android projesini oluştur
         run: npx expo prebuild --platform android --no-install
         env:

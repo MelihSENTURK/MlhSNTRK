@@ -47,6 +47,7 @@ export type ProjectStep = {
   coat_name: string | null;
   group_id: number | null;
   planned_minutes: number;
+  extra_minutes?: number; // postabaşının verdiği ek süre (+1/+2/+3 sa)
   status: StepStatus;
   started_at: string | null;
   finished_at: string | null;

@@ -5,7 +5,8 @@ import { Body, Button, Card, Chip, ErrorText, Field, Loading, Muted, Screen, Sec
 import { confirm, notify } from '@/lib/confirm';
 import { formatDate } from '@/lib/format';
 import { dayKey, loadHolidays } from '@/lib/overtime';
-import { baseFor, loadTeams, mondayOf, teamShift, type Team } from '@/lib/shifts';
+import { BREAKS_KEY, clockMin, parseBreaks, type Breaks } from '@/lib/performance';
+import { baseFor, loadTeams, mondayOf, SHIFT_INFO, teamShift, type Team } from '@/lib/shifts';
 import { errorText, supabase } from '@/lib/supabase';
 import type { Personnel } from '@/lib/types';
 import { must, useLoad } from '@/lib/use-load';
@@ -14,30 +15,33 @@ const DAYS = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
 
 /** Yönetici: ekiplerin vardiya döngüsü ve resmi tatiller */
 export default function Ekipler() {
-  const [tab, setTab] = useState<'ekip' | 'tatil'>('ekip');
+  const [tab, setTab] = useState<'ekip' | 'tatil' | 'mola'>('ekip');
   const { data, loading, error, reload } = useLoad(async () => {
-    const [info, people, holidays] = await Promise.all([
+    const [info, people, holidays, settings] = await Promise.all([
       loadTeams(),
       must<Personnel[]>(supabase.from('personnel').select('*').eq('is_active', true).order('full_name')),
       loadHolidays(),
+      must<{ key: string; value: string }[]>(supabase.from('app_settings').select('key, value')),
     ]);
-    return { info, people, holidays };
+    return { info, people, holidays, breaks: parseBreaks(settings) };
   }, []);
   if (loading && !data) return <Loading />;
 
   return (
     <Screen refreshing={loading} onRefresh={reload}>
       <ErrorText>{error}</ErrorText>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         <Chip label="Ekipler ve vardiya" selected={tab === 'ekip'} onPress={() => setTab('ekip')} />
         <Chip
           label={`Resmi tatiller (${data?.holidays.length ?? 0})`}
           selected={tab === 'tatil'}
           onPress={() => setTab('tatil')}
         />
+        <Chip label="Molalar" selected={tab === 'mola'} onPress={() => setTab('mola')} />
       </View>
       {data && tab === 'ekip' && <Teams data={data} onChange={reload} />}
       {data && tab === 'tatil' && <Holidays list={data.holidays} onChange={reload} />}
+      {data && tab === 'mola' && <BreakSettings breaks={data.breaks} onChange={reload} />}
     </Screen>
   );
 }
@@ -215,6 +219,80 @@ function Holidays({ list, onChange }: { list: { day: string; name: string }[]; o
           <Card style={{ gap: 8 }}>{past.map(Row)}</Card>
         </>
       )}
+    </>
+  );
+}
+
+/** Yönetici: her vardiyanın molaları (çay, yemek, çay); çalışma oranında vakti geçince düşülür */
+function BreakSettings({ breaks, onChange }: { breaks: Breaks; onChange: () => void }) {
+  const [rows, setRows] = useState(() =>
+    Object.fromEntries(
+      [1, 2, 3].map((n) => [n, (breaks[n] ?? []).map((x) => ({ name: x.name, at: x.at, min: String(x.min) }))]),
+    ) as Record<number, { name: string; at: string; min: string }[]>,
+  );
+  const [err, setErr] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const set = (n: number, i: number, v: Partial<{ at: string; min: string }>) =>
+    setRows((r) => ({ ...r, [n]: r[n].map((x, j) => (j === i ? { ...x, ...v } : x)) }));
+  const valid = (x: { at: string; min: string }) => clockMin(x.at) !== null && /^\d{1,3}$/.test(x.min.trim());
+  const ok = [1, 2, 3].every((n) => rows[n].every(valid));
+
+  async function save() {
+    setErr('');
+    if (!ok) return setErr('Saati SS:DD (ör. 10:00), süreyi dakika olarak yazın');
+    setSaving(true);
+    const value = JSON.stringify(
+      Object.fromEntries(
+        [1, 2, 3].map((n) => [n, rows[n].map((x) => ({ name: x.name, at: x.at.trim().replace('.', ':'), min: Number(x.min) }))]),
+      ),
+    );
+    const { error } = await supabase.from('app_settings').upsert({ key: BREAKS_KEY, value }, { onConflict: 'key' });
+    setSaving(false);
+    if (error) return notify('Kaydedilemedi', errorText(error));
+    notify('Kaydedildi', 'Mola saatleri güncellendi.');
+    onChange();
+  }
+
+  return (
+    <>
+      <Muted>
+        Her vardiyada iki çay ve bir yemek molası var. 8 saatten molalar düşülünce net çalışma süresi çıkar; personelin
+        çalışma oranı bu net süreye göre hesaplanır ve mola vakti geçince düşülür.
+      </Muted>
+      {[1, 2, 3].map((n) => {
+        const net = 480 - rows[n].reduce((t, x) => t + (Number(x.min) || 0), 0);
+        return (
+          <Card key={n} style={{ gap: 8 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Body bold>{SHIFT_INFO[n].label}</Body>
+              <Muted>
+                {SHIFT_INFO[n].hours} · net {Math.floor(net / 60)} sa{net % 60 ? ` ${net % 60} dk` : ''}
+              </Muted>
+            </View>
+            {rows[n].map((x, i) => (
+              <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+                <View style={{ width: 64, paddingBottom: 12 }}>
+                  <Body bold>{x.name}</Body>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Field label={i ? '' : 'Saat'} value={x.at} onChangeText={(v) => set(n, i, { at: v })} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Field
+                    label={i ? '' : 'Süre (dk)'}
+                    value={x.min}
+                    keyboardType="number-pad"
+                    onChangeText={(v) => set(n, i, { min: v })}
+                  />
+                </View>
+              </View>
+            ))}
+          </Card>
+        );
+      })}
+      {!!err && <ErrorText>{err}</ErrorText>}
+      <Button title="Kaydet" loading={saving} onPress={save} />
     </>
   );
 }

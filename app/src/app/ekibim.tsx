@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Eff, EffNote, PeriodBar, PersonCard, Tiles, mins } from '@/components/report-ui';
+import { DailyTable, Eff, EffNote, PeriodBar, PersonCard, Rate, Tiles, mins } from '@/components/report-ui';
 import { Chip, Empty, ErrorText, Loading, Screen, Section } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
+import { loadPerfContext } from '@/lib/performance';
 import { loadReport, periodRange, sumStats, type PeriodKind } from '@/lib/report';
 import { supabase } from '@/lib/supabase';
 import type { Personnel } from '@/lib/types';
@@ -24,7 +25,8 @@ export default function Ekibim() {
     const foremen = all.filter((p) => p.role === 2);
     const team = all.filter((p) => p.role === 3 && (lead === null ? true : p.supervisor_id === lead));
     const { start, end } = periodRange(kind, offset);
-    return { foremen, team, ...(await loadReport(team, start, end)) };
+    const ctx = await loadPerfContext();
+    return { foremen, team, ...(await loadReport(team, start, end, ctx)) };
   }, [kind, offset, lead]);
 
   if (loading && !data) return <Loading />;
@@ -55,11 +57,19 @@ export default function Ekibim() {
           ['Kişi', String(team.length)],
           ['Şu an çalışan', String(t.working)],
           ['Toplam çalışma', mins(t.minutes)],
-          ['Ortalama verim', <Eff key="e" s={t} />],
+          ['Çalışma oranı', <Rate key="r" s={t} />],
+          ['Ekip verimi', <Eff key="e" s={t} />],
           ['Biten iş', String(t.finished)],
           ['Malzeme talebi', String(t.material)],
+          ['İzin kaydı', String(t.leave)],
         ]}
       />
+      {kind !== 'gun' && (
+        <>
+          <Section>Günlük özet</Section>
+          <DailyTable daily={data?.daily} />
+        </>
+      )}
       <Section>Personel ({team.length})</Section>
       {team.map((p) => (
         <PersonCard key={p.id} p={p} st={data?.stats.get(p.id)} bal={data?.balances.get(p.id)} />

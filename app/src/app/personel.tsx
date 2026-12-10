@@ -8,7 +8,7 @@ import { PerformanceCard } from '@/components/performance-card';
 import { Body, Button, Card, Empty, ErrorText, Loading, Screen, Section, colors } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { loadMyOvertime } from '@/lib/overtime';
-import { groupSteps, loadActiveSteps, loadOpenWork } from '@/lib/queries';
+import { groupSteps, isOvenStep, loadActiveSteps, loadOpenWork } from '@/lib/queries';
 import { notify } from '@/lib/confirm';
 import { errorText, supabase } from '@/lib/supabase';
 import { useLoad } from '@/lib/use-load';
@@ -45,14 +45,14 @@ export default function PersonelHome() {
 
   const hasOpen = !!data?.open;
   // Tek satır: proje, ürün, adım ve Başla; aynı proje / ürünün adımları alt alta
-  const steps = groupSteps(data?.steps ?? []).flatMap((g) => g.steps);
+  // Fırınlama adımlarında personel girişi gerekmez, listede gösterilmez
+  const steps = groupSteps((data?.steps ?? []).filter((s) => !isOvenStep(s.name))).flatMap((g) => g.steps);
 
   return (
     <Screen refreshing={loading} onRefresh={reload}>
       <ErrorText>{error}</ErrorText>
       <OvertimeCard plans={data?.overtime} onChange={reload} />
       <CurrentWork log={data?.open ?? null} onChanged={reload} />
-      {me && <PerformanceCard me={me} refreshKey={data?.open?.id ?? 0} />}
 
       {/* Devam eden iş bitene kadar diğer işler gösterilmez */}
       {!hasOpen && (
@@ -84,6 +84,8 @@ export default function PersonelHome() {
           )}
         </>
       )}
+
+      {me && <PerformanceCard me={me} refreshKey={data?.open?.id ?? 0} />}
 
       <RequestMenu />
     </Screen>

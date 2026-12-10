@@ -138,9 +138,11 @@ export function seed(): Record<string, Row[]> {
   // Biten adımlarda verim örnekleri %70-%125 arası olsun diye süreler plana yakın
   const k = project_steps.filter((s) => s.project_id === 1 && s.product_id === 2 && s.status === 'bitti');
   const p2 = project_steps.find((s) => s.project_id === 2 && s.status === 'bitti')!;
+  // Fırınlama adımlarına personel girişi yapılmaz
+  const work = active.filter((s) => !/Fırınla/.test(s.name));
   const work_logs: Row[] = [
-    { id: 1, personnel_id: 3, project_step_id: active[0].id, started_at: ago(95), finished_at: null },
-    { id: 2, personnel_id: 4, project_step_id: active[1].id, started_at: ago(40), finished_at: null },
+    { id: 1, personnel_id: 3, project_step_id: work[0].id, started_at: ago(95), finished_at: null },
+    { id: 2, personnel_id: 4, project_step_id: work[1 % work.length].id, started_at: ago(40), finished_at: null },
     { id: 3, personnel_id: 3, project_step_id: project_steps[0].id, started_at: ago(900), finished_at: ago(700) },
     { id: 4, personnel_id: 3, project_step_id: project_steps[1].id, started_at: ago(260), finished_at: ago(225) },
     { id: 5, personnel_id: 4, project_step_id: project_steps[2].id, started_at: ago(330), finished_at: ago(60) },

@@ -28,6 +28,8 @@ export type PaintLine = {
   sort_order: number;
   used: number;
   pending: number;
+  dft?: number | null; // istenen kuru film kalınlığı (mikron)
+  reported?: number; // personelin iş bitirirken bildirdiği kullanım
 };
 
 export type StockMove = {

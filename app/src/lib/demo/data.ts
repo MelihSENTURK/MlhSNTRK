@@ -132,15 +132,17 @@ export function seed(): Record<string, Row[]> {
     }
   };
   addSteps(1, [1, 2], [3, 5, 9], 4, 1);
-  addSteps(2, [1, 3], [5, 9], 1, 1);
+  addSteps(2, [1, 3], [5, 9], 2, 1);
   addSteps(3, [4], [9], 0, 0);
   const active = project_steps.filter((s) => s.status === 'aktif');
   // Biten adımlarda verim örnekleri %70-%125 arası olsun diye süreler plana yakın
   const k = project_steps.filter((s) => s.project_id === 1 && s.product_id === 2 && s.status === 'bitti');
   const p2 = project_steps.find((s) => s.project_id === 2 && s.status === 'bitti')!;
+  // Fırınlama adımlarına personel girişi yapılmaz
+  const work = active.filter((s) => !/Fırınla/.test(s.name));
   const work_logs: Row[] = [
-    { id: 1, personnel_id: 3, project_step_id: active[0].id, started_at: ago(95), finished_at: null },
-    { id: 2, personnel_id: 4, project_step_id: active[1].id, started_at: ago(40), finished_at: null },
+    { id: 1, personnel_id: 3, project_step_id: work[0].id, started_at: ago(95), finished_at: null },
+    { id: 2, personnel_id: 4, project_step_id: work[1 % work.length].id, started_at: ago(40), finished_at: null },
     { id: 3, personnel_id: 3, project_step_id: project_steps[0].id, started_at: ago(900), finished_at: ago(700) },
     { id: 4, personnel_id: 3, project_step_id: project_steps[1].id, started_at: ago(260), finished_at: ago(225) },
     { id: 5, personnel_id: 4, project_step_id: project_steps[2].id, started_at: ago(330), finished_at: ago(60) },
@@ -189,6 +191,13 @@ export function seed(): Record<string, Row[]> {
     sort_order: i,
     is_active: true,
   }));
+  // Boya teknik bilgileri (personel boya adımında ⓘ ile görür)
+  const specs: Record<string, Row> = {
+    'Epoksi astar RAL 7035': { brand: 'Hempel', color: 'RAL 7035 Açık gri', volume_solids: 75, mix_ratio_vol: '4:1', mix_ratio_weight: '100:14', tech_note: 'Tiner: Hempel 08450 · Kap ömrü 20°C 4 saat' },
+    'Epoksi arakat MIO': { brand: 'Hempel', color: 'Gri', volume_solids: 72, mix_ratio_vol: '3:1', mix_ratio_weight: '100:18', tech_note: 'Hempadur Mastic 45880 · Kap ömrü 20°C 1,5 saat' },
+    'Poliüretan son kat RAL 7033': { brand: 'Jotun', color: 'RAL 7033 Çimento gri', volume_solids: 56, mix_ratio_vol: '8:1', mix_ratio_weight: '100:9', tech_note: 'Hardtop XP · Tiner No. 10' },
+  };
+  for (const m of materials) Object.assign(m, specs[m.name] ?? {});
   const minStock: Record<string, number> = { Eldiven: 20, 'Zımpara P120': 100, Tiner: 60, 'Maskeleme bandı': 30, 'Epoksi astar RAL 7035': 150 };
   for (const m of materials) m.min_stock = minStock[m.name] ?? null;
   const material_visibility: Row[] = [];
@@ -312,11 +321,12 @@ export function seed(): Record<string, Row[]> {
   stock_movements.push({ id: stock_movements.length + 1, material_id: 14, quantity: -35, kind: 'talep', project_id: 2, created_by: 1, note: 'Tiner', created_at: ago(2500) });
   // Proje boya ihtiyacı: DS26-1110 (1) ve DS26-1124 (2)
   const project_paints: Row[] = [
-    { id: 1, project_id: 1, coat: 'Dış astar', material_id: 15, quantity: 200, cans: 10, sort_order: 1 },
-    { id: 2, project_id: 1, coat: 'Arakat', material_id: 16, quantity: 150, cans: 6, sort_order: 2 },
-    { id: 3, project_id: 1, coat: 'Son kat', material_id: 17, quantity: 120, cans: 6, sort_order: 4 },
-    { id: 4, project_id: 1, coat: 'İç astar', material_id: 15, quantity: 60, cans: 3, sort_order: 0 },
-    { id: 5, project_id: 2, coat: 'Dış astar', material_id: 15, quantity: 100, cans: 5, sort_order: 1 },
+    { id: 1, project_id: 1, coat: 'Dış astar', material_id: 15, quantity: 200, cans: 10, dft: 80, sort_order: 1 },
+    { id: 2, project_id: 1, coat: 'Arakat', material_id: 16, quantity: 150, cans: 6, dft: 120, sort_order: 2 },
+    { id: 3, project_id: 1, coat: 'Son kat', material_id: 17, quantity: 120, cans: 6, dft: 60, sort_order: 4 },
+    { id: 4, project_id: 1, coat: 'İç astar', material_id: 15, quantity: 60, cans: 3, dft: 60, sort_order: 0 },
+    { id: 5, project_id: 2, coat: 'Dış astar', material_id: 15, quantity: 100, cans: 5, dft: 80, sort_order: 1 },
+    { id: 6, project_id: 2, coat: 'Arakat', material_id: 16, quantity: 90, cans: 4, dft: 120, sort_order: 2 },
   ];
   const paintReq = (id: number, requester_id: number, pp: Row, cans: number, status: string, mins: number) => {
     const m = materials.find((x) => x.id === pp.material_id)!;

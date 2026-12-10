@@ -173,12 +173,14 @@ const hhmm = (ms: number) => {
 export const fmtClock = hhmm;
 
 /** Personel ekranı: bugünün (ya da bu haftanın) performans özeti */
-export async function loadMyPerformance(me: Personnel, kind: 'gun' | 'hafta') {
+export async function loadMyPerformance(me: Personnel, kind: 'gun' | 'hafta' | 'ay') {
   const from = new Date();
   from.setHours(0, 0, 0, 0);
   if (kind === 'hafta') from.setDate(from.getDate() - ((from.getDay() + 6) % 7));
+  if (kind === 'ay') from.setDate(1);
   const to = new Date(from);
-  to.setDate(to.getDate() + (kind === 'hafta' ? 7 : 1));
+  if (kind === 'ay') to.setMonth(to.getMonth() + 1);
+  else to.setDate(to.getDate() + (kind === 'hafta' ? 7 : 1));
   const [ctx, logs, leaves] = await Promise.all([
     loadPerfContext(),
     must<MyPerfLog[]>(supabase.rpc('my_performance', { p_from: from.toISOString(), p_to: to.toISOString() })),

@@ -1,4 +1,5 @@
 import { Stack } from 'expo-router';
+import { useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { Text } from 'react-native';
 
@@ -6,9 +7,11 @@ import { DialogHost } from '@/components/dialog-host';
 import { colors } from '@/components/ui';
 import { AuthProvider } from '@/lib/auth';
 import { SCREEN_NO } from '@/lib/screen-numbers';
+import { listenNotificationTaps } from '@/lib/push';
 import { IS_DEMO } from '@/lib/supabase';
 
 export default function RootLayout() {
+  useEffect(() => listenNotificationTaps(), []);
   return (
     <AuthProvider>
       <StatusBar style="light" />
@@ -57,6 +60,7 @@ export default function RootLayout() {
         <Stack.Screen name="stok/giris" options={{ title: 'Depo Girişi' }} />
         <Stack.Screen name="stok/[id]" options={{ title: 'Stok' }} />
         <Stack.Screen name="ekipler" options={{ title: 'Ekipler ve Tatiller' }} />
+        <Stack.Screen name="talepler" options={{ title: 'Talepler' }} />
       </Stack>
       <DialogHost />
     </AuthProvider>

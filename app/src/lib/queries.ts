@@ -47,3 +47,6 @@ export function groupSteps(steps: ProjectStep[]): { key: string; title: string; 
   }
   return out;
 }
+
+/** Fırınlama adımı mı (personel bu adımlara iş girişi yapmaz) */
+export const isOvenStep = (name: string | null | undefined) => /fırınla/.test((name ?? '').toLocaleLowerCase('tr'));

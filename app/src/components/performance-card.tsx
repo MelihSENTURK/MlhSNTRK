@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { formatDate } from '@/lib/format';
 import { efficiency } from '@/lib/report';
 import { fmtClock, loadMyPerformance, stepEfficiency, workRate } from '@/lib/performance';
 import type { Personnel } from '@/lib/types';
@@ -16,7 +17,7 @@ const pctColor = (v: number, good: number, ok: number) => (v >= good ? colors.gr
  * Oran = vardiyanın geçen net süresinde (molalar düşülür) açık iş kaydı süresi; verim = biten adımlarda plan / toplam süre.
  */
 export function PerformanceCard({ me, refreshKey }: { me: Personnel; refreshKey?: unknown }) {
-  const [kind, setKind] = useState<'gun' | 'hafta'>('gun');
+  const [kind, setKind] = useState<'gun' | 'hafta' | 'ay'>('gun');
   const [open, setOpen] = useState(false);
   // Veritabanı güncellenmemişse (fonksiyon yoksa) kart gizlenir, ekran bozulmaz
   const { data } = useLoad(() => loadMyPerformance(me, kind).catch(() => null), [me.id, kind, refreshKey], 60000);
@@ -31,8 +32,11 @@ export function PerformanceCard({ me, refreshKey }: { me: Personnel; refreshKey?
     <Card style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Text style={{ flex: 1, fontWeight: '800', fontSize: 16, color: colors.text }}>Performansım</Text>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 6 }}>
         <Chip label="Bugün" selected={kind === 'gun'} onPress={() => setKind('gun')} />
         <Chip label="Bu hafta" selected={kind === 'hafta'} onPress={() => setKind('hafta')} />
+        <Chip label="Bu ay" selected={kind === 'ay'} onPress={() => setKind('ay')} />
       </View>
 
       <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -85,7 +89,7 @@ export function PerformanceCard({ me, refreshKey }: { me: Personnel; refreshKey?
                   )}
                 </View>
                 <Muted>
-                  {kind === 'hafta' ? `${l.started_at.slice(8, 10)}.${l.started_at.slice(5, 7)} ` : ''}
+                  {kind !== 'gun' ? `${formatDate(l.started_at).slice(0, 5)} ` : ''}
                   {hm(l.started_at)}–{l.finished_at ? hm(l.finished_at) : '…'}
                   {l.planned_minutes ? ` · plan ${mins(l.planned_minutes)}` : ''}
                   {l.step_status === 'bitti'

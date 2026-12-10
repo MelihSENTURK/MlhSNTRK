@@ -283,6 +283,13 @@ const VIEWS: Record<string, () => Row[]> = {
         can_size: pp.cans ? pp.quantity / pp.cans : null,
         used: sum(['onaylandi']),
         pending: sum(['postabasi_bekliyor', 'ustabasi_bekliyor', 'yonetici_bekliyor']),
+        reported: db.work_logs
+          .filter((w) => w.project_paint_id === pp.id)
+          .reduce(
+            (t, w) =>
+              t + (w.used_unit === 'teneke' && pp.cans ? (w.used_quantity * pp.quantity) / pp.cans : w.used_unit === m?.unit ? w.used_quantity : 0),
+            0,
+          ),
       };
     }),
 };
@@ -323,7 +330,62 @@ function rpcRun(name: string, a: Row): any {
       return id;
     }
     case 'finish_work':
-      db.work_logs.filter((w) => w.personnel_id === who?.id && !w.finished_at).forEach((w) => (w.finished_at = nowIso()));
+      db.work_logs
+        .filter((w) => w.personnel_id === who?.id && !w.finished_at)
+        .forEach((w) =>
+          Object.assign(w, {
+            finished_at: nowIso(),
+            used_quantity: a.p_quantity ?? null,
+            used_unit: a.p_quantity != null ? (a.p_unit ?? null) : null,
+            project_paint_id: a.p_quantity != null ? (a.p_paint ?? null) : null,
+          }),
+        );
+      return null;
+    case 'project_paint_info':
+      return db.project_paints
+        .filter((pp) => pp.project_id === a.p_project)
+        .sort((x, y) => x.sort_order - y.sort_order)
+        .map((pp) => {
+          const m = db.materials.find((x) => x.id === pp.material_id) ?? {};
+          return {
+            id: pp.id,
+            coat: pp.coat,
+            material_id: pp.material_id,
+            material: m.name,
+            unit: m.unit,
+            brand: m.brand ?? null,
+            color: m.color ?? null,
+            volume_solids: m.volume_solids ?? null,
+            mix_ratio_vol: m.mix_ratio_vol ?? null,
+            mix_ratio_weight: m.mix_ratio_weight ?? null,
+            tech_note: m.tech_note ?? null,
+            dft: pp.dft ?? null,
+            quantity: pp.quantity,
+            cans: pp.cans ?? null,
+          };
+        });
+    case 'set_paint_info': {
+      const m = db.materials.find((x) => x.id === a.p_material);
+      if (m)
+        Object.assign(m, {
+          brand: a.p_brand || null,
+          color: a.p_color || null,
+          volume_solids: a.p_solids ?? null,
+          mix_ratio_vol: a.p_mix_vol || null,
+          mix_ratio_weight: a.p_mix_weight || null,
+          tech_note: a.p_note || null,
+        });
+      return null;
+    }
+    case 'extend_step': {
+      const s = db.project_steps.find((x) => x.id === a.p_step && x.status === 'aktif');
+      if (!s) throw new Error('Adım aktif değil');
+      s.extra_minutes = (s.extra_minutes ?? 0) + a.p_hours * 60;
+      s.overdue_notified_at = null;
+      return null;
+    }
+    case 'save_push_token':
+    case 'delete_push_token':
       return null;
     case 'set_step_status': {
       const s = db.project_steps.find((x) => x.id === a.p_step);

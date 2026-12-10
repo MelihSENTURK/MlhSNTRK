@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { Body, Button, Card, Empty, ErrorText, Field, Loading, Muted, Screen, Section, colors } from '@/components/ui';
-import { confirm } from '@/lib/confirm';
+import { confirm, notify } from '@/lib/confirm';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { num, type StockItem, type StockMove } from '@/lib/stock';
 import { errorText, supabase } from '@/lib/supabase';
@@ -141,6 +141,7 @@ export default function StokDetay() {
         </View>
         <Muted>Fark, sayım düzeltmesi olarak hareketlere yazılır.</Muted>
       </Card>
+      {item.category === 'Boya' && <PaintSpecs materialId={mid} />}
       <ErrorText>{err}</ErrorText>
 
       <Section>Hareketler</Section>
@@ -170,5 +171,105 @@ export default function StokDetay() {
         </Card>
       ))}
     </Screen>
+  );
+}
+
+type Specs = {
+  brand: string | null;
+  color: string | null;
+  volume_solids: number | null;
+  mix_ratio_vol: string | null;
+  mix_ratio_weight: string | null;
+  tech_note: string | null;
+};
+
+/** Boya teknik bilgileri: personel boya adımında ⓘ ile görür */
+function PaintSpecs({ materialId }: { materialId: number }) {
+  const { data, reload } = useLoad(
+    () =>
+      must<Specs>(
+        supabase
+          .from('materials')
+          .select('brand, color, volume_solids, mix_ratio_vol, mix_ratio_weight, tech_note')
+          .eq('id', materialId)
+          .single(),
+      ),
+    [materialId],
+  );
+  const [f, setF] = useState<Record<keyof Specs, string> | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const v =
+    f ??
+    (data
+      ? {
+          brand: data.brand ?? '',
+          color: data.color ?? '',
+          volume_solids: data.volume_solids != null ? String(data.volume_solids) : '',
+          mix_ratio_vol: data.mix_ratio_vol ?? '',
+          mix_ratio_weight: data.mix_ratio_weight ?? '',
+          tech_note: data.tech_note ?? '',
+        }
+      : null);
+  if (!v) return null;
+  const set = (k: keyof Specs) => (t: string) => setF({ ...v, [k]: t });
+
+  async function save() {
+    setErr('');
+    const solids = v!.volume_solids.trim() ? Number(v!.volume_solids.replace(',', '.')) : null;
+    if (solids !== null && !(solids > 0 && solids <= 100)) return setErr('Katı madde oranı 1-100 arası olmalı');
+    setBusy(true);
+    const { error: e } = await supabase.rpc('set_paint_info', {
+      p_material: materialId,
+      p_brand: v!.brand,
+      p_color: v!.color,
+      p_solids: solids,
+      p_mix_vol: v!.mix_ratio_vol,
+      p_mix_weight: v!.mix_ratio_weight,
+      p_note: v!.tech_note,
+    });
+    setBusy(false);
+    if (e) return setErr(errorText(e));
+    setF(null);
+    reload();
+    notify('Kaydedildi', 'Boya bilgileri güncellendi.');
+  }
+
+  return (
+    <Card style={{ gap: 8 }}>
+      <Body bold>Boya bilgileri</Body>
+      <Muted>Personel boya adımında ⓘ butonuyla görür. Kalınlık (DFT) projedeki boya ihtiyacında girilir.</Muted>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <Field label="Marka" value={v.brand} onChangeText={set('brand')} placeholder="Hempel" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Field label="Renk" value={v.color} onChangeText={set('color')} placeholder="RAL 7035 Gri" />
+        </View>
+      </View>
+      <Field
+        label="Hacimce katı madde (%)"
+        value={v.volume_solids}
+        onChangeText={set('volume_solids')}
+        keyboardType="decimal-pad"
+        placeholder="75"
+      />
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <Field label="Karışım A:B hacimce" value={v.mix_ratio_vol} onChangeText={set('mix_ratio_vol')} placeholder="4:1" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Field
+            label="Karışım A:B kütlece"
+            value={v.mix_ratio_weight}
+            onChangeText={set('mix_ratio_weight')}
+            placeholder="100:12"
+          />
+        </View>
+      </View>
+      <Field label="Not (tiner, kap ömrü...)" value={v.tech_note} onChangeText={set('tech_note')} multiline />
+      <ErrorText>{err}</ErrorText>
+      <Button title="Boya bilgilerini kaydet" kind="secondary" loading={busy} onPress={save} />
+    </Card>
   );
 }

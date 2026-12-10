@@ -12,6 +12,7 @@ type StepCount = {
   project_id: number;
   status: string;
   planned_minutes: number;
+  extra_minutes?: number;
   started_at: string | null;
   finished_at: string | null;
 };
@@ -23,7 +24,7 @@ type OpenLog = {
 };
 
 export type Overview = {
-  projects: (Project & { total: number; active: number; done: number; delta: number })[];
+  projects: (Project & { total: number; active: number; done: number; delta: number; overdue: number })[];
   working: OpenLog[];
   pending: number;
   pendingMaterial: number;
@@ -52,7 +53,7 @@ export async function loadOverview(role: number, meId: number): Promise<Overview
   const [projects, steps, working, m, l, o] = await Promise.all([
     must<Project[]>(supabase.from('projects').select('*, customers(name)').eq('status', 'acik').order('code')),
     must<StepCount[]>(
-      supabase.from('project_steps').select('project_id, status, planned_minutes, started_at, finished_at'),
+      supabase.from('project_steps').select('project_id, status, planned_minutes, extra_minutes, started_at, finished_at'),
     ),
     must<OpenLog[]>(
       supabase
@@ -74,6 +75,14 @@ export async function loadOverview(role: number, meId: number): Promise<Overview
         active: mine.filter((s) => s.status === 'aktif').length,
         done: mine.filter((s) => s.status === 'bitti').length,
         delta: sumDelta(mine),
+        // Planlanan süresi (+ ek süre) dolmuş aktif adımlar
+        overdue: mine.filter(
+          (s) =>
+            s.status === 'aktif' &&
+            !!s.started_at &&
+            s.planned_minutes > 0 &&
+            minutesSince(s.started_at) > s.planned_minutes + (s.extra_minutes ?? 0),
+        ).length,
       };
     }),
     working,
@@ -116,6 +125,7 @@ export function ProjectsOverview({ data }: { data: Overview }) {
                 <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Body bold>{p.code}</Body>
                   {p.active > 0 && <Badge label={`${p.active} aktif`} color={colors.green} />}
+                  {p.overdue > 0 && <Badge label={`${p.overdue} süre aşıldı`} color={colors.red} />}
                 </View>
                 {p.done > 0 && <Delta m={p.delta} size={16} />}
               </View>

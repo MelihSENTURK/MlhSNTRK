@@ -28,4 +28,5 @@ export const SCREEN_NO: Record<string, number> = {
   'stok/index': 23,
   'stok/giris': 24,
   'stok/[id]': 25,
+  talepler: 26,
 };

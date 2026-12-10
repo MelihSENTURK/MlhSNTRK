@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 
+import { registerForPush, unregisterPush } from './push';
 import { supabase } from './supabase';
 import type { Personnel } from './types';
 
@@ -27,6 +28,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data } = await supabase.rpc('link_me');
     const row = data as Personnel | null;
     setMe(row && row.id ? row : null);
+    if (row?.id) registerForPush();
   }, []);
 
   useEffect(() => {
@@ -48,6 +50,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     me,
     refreshMe: () => loadMe(session),
     signOut: async () => {
+      await unregisterPush().catch(() => {});
       await supabase.auth.signOut();
     },
   };

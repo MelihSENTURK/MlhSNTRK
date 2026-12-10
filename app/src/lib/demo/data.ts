@@ -339,7 +339,12 @@ export function seed(): Record<string, Row[]> {
   paintReq(22, 3, project_paints[3], 2, 'onaylandi', 5000);
   paintReq(23, 4, project_paints[1], 1, 'onaylandi', 1500);
   paintReq(24, 3, project_paints[0], 0.5, 'yonetici_bekliyor', 40);
+  const registration_requests: Row[] = [
+    { id: 1, auth_user_id: 'demo-kayit-1', email: 'yusuf.arslan@gmail.com', full_name: 'Yusuf Arslan', phone: '0532 418 77 21', birth_year: 1994, department: 'Boya', note: 'Ahmet ustanın ekibinde boyacı olarak başladım', status: 'bekliyor', reject_reason: null, personnel_id: null, decided_by: null, decided_at: null, created_at: ago(35) },
+    { id: 2, auth_user_id: 'demo-kayit-2', email: 'kemal.sahin@gmail.com', full_name: 'Kemal Şahin', phone: '0545 902 13 64', birth_year: 2001, department: 'Kumlama', note: null, status: 'bekliyor', reject_reason: null, personnel_id: null, decided_by: null, decided_at: null, created_at: ago(180) },
+  ];
   return {
+    registration_requests,
     stock_movements,
     project_paints,
     app_settings,

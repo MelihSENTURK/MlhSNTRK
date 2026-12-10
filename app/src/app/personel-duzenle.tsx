@@ -18,6 +18,7 @@ export default function PersonelDuzenle() {
   const [form, setForm] = useState({
     full_name: '',
     email: '',
+    phone: '',
     department: '',
     title: '',
     role: 3 as Role,
@@ -49,6 +50,7 @@ export default function PersonelDuzenle() {
       setForm({
         full_name: c.full_name,
         email: c.email ?? '',
+        phone: c.phone ?? '',
         department: c.department ?? '',
         title: c.title ?? '',
         role: c.role,
@@ -73,6 +75,7 @@ export default function PersonelDuzenle() {
     const row = {
       full_name: form.full_name.trim(),
       email: email || null,
+      phone: form.phone.trim() || null,
       department: form.department.trim() || null,
       title: form.title.trim() || null,
       role: form.role,
@@ -120,6 +123,12 @@ export default function PersonelDuzenle() {
         autoCapitalize="none"
         keyboardType="email-address"
         placeholder="Boş bırakılırsa giriş yapamaz"
+      />
+      <Field
+        label={`Telefon${data?.current?.birth_year ? ` · doğum yılı ${data.current.birth_year} (${new Date().getFullYear() - data.current.birth_year} yaş)` : ''}`}
+        value={form.phone}
+        onChangeText={(v) => set('phone', v)}
+        keyboardType="phone-pad"
       />
       <Field label="Departman" value={form.department} onChangeText={(v) => set('department', v)} placeholder="Boya, Kalite, Mekanik..." />
       <Field

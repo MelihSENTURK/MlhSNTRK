@@ -68,6 +68,23 @@ await page.getByPlaceholder('ornek@firma.com').fill('yonetici@demo.com');
 await page.waitForTimeout(1200);
 await shot('giris-yonetici-sifre');
 
+// İlk giriş: mail listede yok -> kayıt formu (27) -> onay bekleniyor
+await page.getByPlaceholder('ornek@firma.com').fill('yeni.personel@gmail.com');
+await page.waitForTimeout(1200);
+await shot('giris-mail-yok-kayit-ol');
+await click('Kayıt ol');
+await page.waitForTimeout(800);
+const fields = page.locator('input:visible, textarea:visible');
+await fields.nth(0).fill('Burak Yıldız');
+await fields.nth(2).fill('0532 555 12 34');
+await fields.nth(3).fill('1996');
+await click('Kumlama');
+await fields.nth(5).fill('Emre ustanın ekibinde kumlamacı');
+await shot('kayit-formu');
+await click('Kaydı gönder');
+await page.waitForTimeout(1200);
+await shot('kayit-onay-bekliyor');
+
 // Personel
 await loginAs('Personel');
 await shot('personel-islerim-devam-eden-is');
@@ -130,6 +147,8 @@ await shot('postabasi-ekibim-hafta');
 // Yönetici
 await loginAs('Yönetici');
 await shot('yonetici-yonetim');
+await go('/kayitlar');
+await shot('yonetici-kayit-onaylari');
 await go('/onaylar?tur=malzeme');
 await shot('yonetici-onaylar-malzeme');
 await go('/onaylar?tur=izin');

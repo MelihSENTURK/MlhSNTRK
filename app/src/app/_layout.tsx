@@ -61,6 +61,8 @@ export default function RootLayout() {
         <Stack.Screen name="stok/[id]" options={{ title: 'Stok' }} />
         <Stack.Screen name="ekipler" options={{ title: 'Ekipler ve Tatiller' }} />
         <Stack.Screen name="talepler" options={{ title: 'Talepler' }} />
+        <Stack.Screen name="kayit" options={{ title: 'Kayıt Ol' }} />
+        <Stack.Screen name="kayitlar" options={{ title: 'Kayıt Onayları' }} />
       </Stack>
       <DialogHost />
     </AuthProvider>

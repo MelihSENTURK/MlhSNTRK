@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { CurrentWork } from '@/components/current-work';
 import { RequestMenu } from '@/components/menu';
 import { OvertimeCard } from '@/components/overtime-card';
+import { PaintInfoButton } from '@/components/paint-info';
 import { PerformanceCard } from '@/components/performance-card';
 import { Body, Button, Card, Empty, ErrorText, Loading, Screen, Section, colors } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -77,6 +78,7 @@ export default function PersonelHome() {
                       {s.projects?.code} {s.products?.name} {s.name}
                     </Body>
                   </View>
+                  <PaintInfoButton step={s} title={`${s.projects?.code} ${s.products?.name} · ${s.name}`} />
                   <Button title="Başla" loading={starting === s.id} onPress={() => start(s.id)} />
                 </View>
               ))}

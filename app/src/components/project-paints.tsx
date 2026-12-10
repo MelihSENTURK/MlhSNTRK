@@ -69,6 +69,7 @@ function PaintRow({ l, onRemove }: { l: PaintLine; onRemove?: () => void }) {
           <Muted>
             İhtiyaç {num(l.quantity)} {u}
             {l.cans ? ` · ${num(l.cans)} teneke × ${num(l.can_size ?? 0)} ${u}` : ''}
+            {l.dft ? ` · ${num(Number(l.dft))} µm DFT` : ''}
           </Muted>
         </View>
         {onRemove && (
@@ -86,6 +87,12 @@ function PaintRow({ l, onRemove }: { l: PaintLine; onRemove?: () => void }) {
         {inCans(Math.abs(left))}
         {l.pending > 0 ? ` · onay bekleyen ${num(l.pending)} ${u}` : ''}
       </Muted>
+      {!!l.reported && (
+        <Muted>
+          Personelin bildirdiği sarfiyat: {num(Number(l.reported))} {u}
+          {inCans(Number(l.reported))}
+        </Muted>
+      )}
     </View>
   );
 }
@@ -99,6 +106,7 @@ function AddPaint({ projectId, onDone, onCancel }: { projectId: number; onDone: 
   const [newUnit, setNewUnit] = useState('lt');
   const [qty, setQty] = useState('');
   const [cans, setCans] = useState('');
+  const [dft, setDft] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const paint = paints.find((p) => p.material_id === mid);
@@ -120,6 +128,8 @@ function AddPaint({ projectId, onDone, onCancel }: { projectId: number; onDone: 
     if (!paint) return setErr('Boyayı seçin');
     if (!(q > 0)) return setErr('Miktarı yazın');
     if (cans.trim() && !(c > 0)) return setErr('Teneke sayısını kontrol edin');
+    const d = Number(dft.replace(',', '.'));
+    if (dft.trim() && !(d > 0)) return setErr('Mikronu kontrol edin');
     setBusy(true);
     const { error } = await supabase
       .from('project_paints')
@@ -129,6 +139,7 @@ function AddPaint({ projectId, onDone, onCancel }: { projectId: number; onDone: 
         material_id: paint.material_id,
         quantity: q,
         cans: c > 0 ? c : null,
+        dft: dft.trim() ? d : null,
         sort_order: COATS.indexOf(coat),
       });
     setBusy(false);
@@ -194,6 +205,13 @@ function AddPaint({ projectId, onDone, onCancel }: { projectId: number; onDone: 
               />
             </View>
           </View>
+          <Field
+            label="İstenen kuru film kalınlığı (DFT, mikron)"
+            value={dft}
+            onChangeText={setDft}
+            keyboardType="decimal-pad"
+            placeholder="120"
+          />
           {q > 0 && c > 0 && (
             <Muted>
               1 teneke = {num(q / c)} {paint.unit ?? ''}. Personel teneke bazlı (1, ½, ¼) talep eder.

@@ -16,22 +16,12 @@ import { Badge, Body, Button, Card, Muted, colors } from './ui';
 const WAITING = ['postabasi_bekliyor', 'ustabasi_bekliyor', 'yonetici_bekliyor'];
 const DECIDED = ['onaylandi', 'reddedildi', 'iptal'];
 
-/**
- * Her rolün ana ekranının altındaki talep ve çıkış menüsü. Her talep butonunun altında kişinin talepleri listelenir:
- * bekleyenler (postabaşı onaylamadıysa iptal edilebilir) ve sonuçlananlar (✓ ile okundu deyip ekrandan kaldırılır).
- */
-/** accountOnly: talep bölümleri olmadan sadece kişi bilgisi ve çıkış (yönetici ana ekranı). */
-export function RequestMenu({
-  extra,
-  accountOnly,
-}: {
-  extra?: { title: string; href: Href }[];
-  accountOnly?: boolean;
-}) {
-  const { me, signOut } = useAuth();
+/** Kişinin aktif talepleri: bekleyenler ve okundu denmemiş sonuçlananlar; postabaşı için onayladığı personel talepleri */
+export function useMyRequests(enabled = true) {
+  const { me } = useAuth();
   const isForeman = me?.role === 2;
   const { data, reload } = useLoad(async () => {
-    if (!me || accountOnly) return { mine: [], team: [] };
+    if (!me || !enabled) return { mine: [] as AnyRequest[], team: [] as AnyRequest[] };
     const [mine, team] = await Promise.all([
       loadRequests({ requesterId: me.id }),
       isForeman ? loadRequests({ foremanId: me.id }) : Promise.resolve([]),
@@ -46,42 +36,35 @@ export function RequestMenu({
           (['onaylandi', 'reddedildi'].includes(r.status) && !!r.admin_at && !r.foreman_seen_at),
       ),
     };
-  }, [me?.id, isForeman, accountOnly]);
-  const pick = (list: AnyRequest[] | undefined, kind: AnyRequest['kind']) =>
-    (list ?? []).filter((r) => r.kind === kind);
+  }, [me?.id, isForeman, enabled]);
+  return { data, reload, isForeman, me };
+}
+
+/**
+ * Her rolün ana ekranının altı: "Talepler (N)" butonu (N = aktif talepler) ve çıkış.
+ * Malzeme, izin, mesai ve geçmiş ayrı Talepler ekranında (26).
+ * accountOnly: talep butonu olmadan sadece kişi bilgisi ve çıkış (yönetici ana ekranı).
+ */
+export function RequestMenu({
+  extra,
+  accountOnly,
+}: {
+  extra?: { title: string; href: Href }[];
+  accountOnly?: boolean;
+}) {
+  const { me, signOut } = useAuth();
+  const { data } = useMyRequests(!accountOnly);
+  const count = (data?.mine.length ?? 0) + (data?.team.length ?? 0);
 
   return (
     <View style={{ gap: 10 }}>
       {!accountOnly && (
-        <>
-          <MenuRow label="Malzeme" title="Malzeme talebi oluştur" href="/malzeme-talebi" />
-          <RequestList title="Taleplerim" items={pick(data?.mine, 'malzeme')} myId={me?.id} onChange={reload} />
-          {isForeman && (
-            <RequestList
-              title="Onayladığım personel talepleri"
-              items={pick(data?.team, 'malzeme')}
-              myId={me?.id}
-              onChange={reload}
-              showName
-            />
-          )}
-
-          <MenuRow label="İzin" title="İzin talebi oluştur" href="/izin-talebi" />
-          <RequestList title="Taleplerim" items={pick(data?.mine, 'izin')} myId={me?.id} onChange={reload} />
-          {isForeman && (
-            <RequestList
-              title="Onayladığım personel talepleri"
-              items={pick(data?.team, 'izin')}
-              myId={me?.id}
-              onChange={reload}
-              showName
-            />
-          )}
-
-          <MenuRow label="Mesai" title="Mesailerim (aylık)" href="/mesailerim" />
-
-          <MenuRow label="Geçmiş" title="Aktivitelerim" href="/aktivitelerim" />
-        </>
+        <Button
+          title={`Talepler (${count})`}
+          kind={count ? 'primary' : 'ghost'}
+          big
+          onPress={() => router.push('/talepler')}
+        />
       )}
       {extra?.map((x) => (
         <Button key={x.title} title={x.title} kind="ghost" onPress={() => router.push(x.href)} />
@@ -103,6 +86,44 @@ export function RequestMenu({
           }}
         />
       </View>
+    </View>
+  );
+}
+
+/** Talepler ekranı (26): malzeme, izin, mesai ve geçmiş; her bölümün altında kişinin aktif talepleri */
+export function RequestSections() {
+  const { data, reload, isForeman, me } = useMyRequests();
+  const pick = (list: AnyRequest[] | undefined, kind: AnyRequest['kind']) =>
+    (list ?? []).filter((r) => r.kind === kind);
+  return (
+    <View style={{ gap: 10 }}>
+      <MenuRow label="Malzeme" title="Malzeme talebi oluştur" href="/malzeme-talebi" />
+      <RequestList title="Taleplerim" items={pick(data?.mine, 'malzeme')} myId={me?.id} onChange={reload} />
+      {isForeman && (
+        <RequestList
+          title="Onayladığım personel talepleri"
+          items={pick(data?.team, 'malzeme')}
+          myId={me?.id}
+          onChange={reload}
+          showName
+        />
+      )}
+
+      <MenuRow label="İzin" title="İzin talebi oluştur" href="/izin-talebi" />
+      <RequestList title="Taleplerim" items={pick(data?.mine, 'izin')} myId={me?.id} onChange={reload} />
+      {isForeman && (
+        <RequestList
+          title="Onayladığım personel talepleri"
+          items={pick(data?.team, 'izin')}
+          myId={me?.id}
+          onChange={reload}
+          showName
+        />
+      )}
+
+      <MenuRow label="Mesai" title="Mesailerim (aylık)" href="/mesailerim" />
+
+      <MenuRow label="Geçmiş" title="Aktivitelerim" href="/aktivitelerim" />
     </View>
   );
 }

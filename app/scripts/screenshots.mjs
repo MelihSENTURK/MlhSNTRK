@@ -75,6 +75,8 @@ await page.getByText(/İşlerim \(/).first().click();
 await shot('personel-performansim-isler');
 await click('İşi bitir');
 await shot('personel-islerim-is-bitince');
+await page.getByText(/^Talepler \(\d+\)$/).first().click();
+await shot('personel-talepler');
 await click('Malzeme talebi oluştur');
 await shot('personel-malzeme-kategori');
 await click('Ekipman');
@@ -103,6 +105,8 @@ await shot('personel-boya-talebi');
 // Postabaşı
 await loginAs('Postabaşı');
 await shot('postabasi-projeler');
+await go('/talepler');
+await shot('postabasi-talepler');
 await go('/onaylar');
 await shot('postabasi-onaylar');
 await go('/proje/1');

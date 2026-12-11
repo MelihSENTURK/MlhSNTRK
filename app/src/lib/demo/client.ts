@@ -28,12 +28,13 @@ function writeUser(id: number | null) {
 }
 let userId: number | null = readUser();
 let pendingAnon = false;
+let pendingEmail: string | null = null; // önizlemede kodla doğrulanmış ama personele bağlanmamış mail
 const listeners = new Set<(e: string, s: any) => void>();
 
 function session() {
   if (!userId && !pendingAnon) return null;
   const p = db.personnel.find((x) => x.id === userId);
-  return { access_token: 'demo', user: { id: `demo-${userId ?? 'anon'}`, email: p?.email ?? null } };
+  return { access_token: 'demo', user: { id: `demo-${userId ?? pendingEmail ?? 'anon'}`, email: p?.email ?? pendingEmail } };
 }
 function emit(event: string) {
   const s = session();
@@ -45,6 +46,7 @@ const me = () => db.personnel.find((x) => x.id === userId) ?? null;
 export function demoSignIn(personnelId: number) {
   userId = personnelId;
   pendingAnon = false;
+  pendingEmail = null;
   writeUser(personnelId);
   emit('SIGNED_IN');
 }
@@ -316,6 +318,8 @@ function rpcRun(name: string, a: Row): any {
       return p ? [{ full_name: p.full_name, department: p.department, needs_code: p.role === 1 }] : [];
     }
     case 'claim_personnel': {
+      if (pendingEmail !== String(a.p_email).trim().toLowerCase() && !userId)
+        throw new Error('Mail adresi doğrulanmadı. Mailinize gelen kodu girin');
       const p = db.personnel.find((x) => x.email?.toLowerCase() === String(a.p_email).trim().toLowerCase() && x.is_active);
       if (!p) throw new Error('Bu mail adresi kayıtlı değil');
       demoSignIn(p.id);
@@ -325,6 +329,7 @@ function rpcRun(name: string, a: Row): any {
       const uid = session()?.user.id;
       if (!uid) throw new Error('Oturum yok');
       const email = String(a.p_email).trim().toLowerCase();
+      if (session()?.user.email !== email) throw new Error('Mail adresi doğrulanmadı');
       if (db.personnel.some((x) => x.email?.toLowerCase() === email && x.is_active))
         throw new Error('Bu mail adresi zaten kayıtlı, giriş ekranından girin');
       db.registration_requests = db.registration_requests.filter(
@@ -763,6 +768,16 @@ export const demoClient = {
       setTimeout(() => emit('SIGNED_IN'), 0);
       return delay({ data: { session: session() }, error: null });
     },
+    // Önizleme: kod gönderilmez; 6 haneli herhangi bir kod kabul edilir
+    signInWithOtp: () => delay({ data: {}, error: null }),
+    verifyOtp: ({ email, token }: { email: string; token: string }) => {
+      if (!/^\d{6,8}$/.test(token)) return delay({ data: null, error: { message: 'Token has expired or is invalid' } });
+      userId = null;
+      pendingAnon = true;
+      pendingEmail = email.trim().toLowerCase();
+      setTimeout(() => emit('SIGNED_IN'), 0);
+      return delay({ data: { session: session() }, error: null });
+    },
     signInWithPassword: ({ email }: { email: string; password: string }) => {
       const p = db.personnel.find((x) => x.email === email.toLowerCase() && x.role === 1);
       if (!p) return delay({ data: null, error: { message: 'Invalid login credentials' } });
@@ -772,6 +787,7 @@ export const demoClient = {
     signOut: () => {
       userId = null;
       pendingAnon = false;
+      pendingEmail = null;
       writeUser(null);
       emit('SIGNED_OUT');
       return delay({ error: null });

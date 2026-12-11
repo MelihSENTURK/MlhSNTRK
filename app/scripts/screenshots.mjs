@@ -64,16 +64,25 @@ await shot('giris');
 await page.getByPlaceholder('ornek@firma.com').fill('personel@demo.com');
 await page.waitForTimeout(1200);
 await shot('giris-mail-eslesti');
+await click('Kod gönder');
+await page.waitForTimeout(800);
+await page.getByPlaceholder('123456').fill('482915');
+await shot('giris-mail-kodu');
+await click('Maili değiştir');
 await page.getByPlaceholder('ornek@firma.com').fill('yonetici@demo.com');
 await page.waitForTimeout(1200);
+await click('Yönetici: şifreyle gir');
 await shot('giris-yonetici-sifre');
 
-// İlk giriş: mail listede yok -> kayıt formu (27) -> onay bekleniyor
+// İlk giriş: mail listede yok -> kod -> kayıt formu (27) -> onay bekleniyor
 await page.getByPlaceholder('ornek@firma.com').fill('yeni.personel@gmail.com');
 await page.waitForTimeout(1200);
 await shot('giris-mail-yok-kayit-ol');
-await click('Kayıt ol');
+await click('Kayıt için kod gönder');
 await page.waitForTimeout(800);
+await page.getByPlaceholder('123456').fill('730164');
+await click('Doğrula ve kayıt formuna geç');
+await page.waitForTimeout(1200);
 const fields = page.locator('input:visible, textarea:visible');
 await fields.nth(0).fill('Burak Yıldız');
 await fields.nth(2).fill('0532 555 12 34');

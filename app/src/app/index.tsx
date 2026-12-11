@@ -18,7 +18,16 @@ export default function Index() {
   useEffect(() => {
     setHasReg(null);
     if (!uid || me) return;
-    supabase.rpc('my_registration').then(({ data }) => setHasReg(((data as unknown[]) ?? []).length > 0));
+    const email = session?.user.email;
+    (async () => {
+      const { data } = await supabase.rpc('my_registration');
+      if (((data as unknown[]) ?? []).length > 0) return setHasReg(true);
+      // Mail doğrulanmış ama personel listesinde yok: kayıt formuna
+      if (!email) return setHasReg(false);
+      const { data: m, error } = await supabase.rpc('check_email', { p_email: email });
+      setHasReg(!error && ((m as unknown[]) ?? []).length === 0);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid, me]);
 
   if (loading) return <Loading />;

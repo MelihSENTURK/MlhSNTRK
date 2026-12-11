@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
 
@@ -13,17 +13,18 @@ const DEPARTMENTS = ['Boya', 'Kumlama', 'Kalite', 'Mekanik', 'Planlama'];
 const YEAR = new Date().getFullYear();
 
 /**
- * Ekran 27: ilk giriş kayıt formu. Mail listede yoksa giriş ekranından gelinir.
+ * Ekran 27: ilk giriş kayıt formu. Mail listede yoksa giriş ekranında mailine gelen kodu girip buraya gelir;
+ * mail adresi doğrulanmış oturumdan alınır, değiştirilemez.
  * Gönderince yöneticiye bildirim gider; bu ekran onayı bekler ve onaylanınca kendiliğinden ana ekrana geçer.
  * Telefon oturumu saklandığı için kişi uygulamayı kapatıp açsa da bu ekrana döner, tekrar form doldurmaz.
  */
 export default function Kayit() {
-  const { email: emailParam } = useLocalSearchParams<{ email?: string }>();
   const { session, me, refreshMe } = useAuth();
+  const verifiedEmail = (session?.user.email ?? '').toLowerCase();
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({
     full_name: '',
-    email: (emailParam ?? '').toLowerCase(),
+    email: verifiedEmail,
     phone: '',
     birth_year: '',
     department: '',
@@ -64,9 +65,14 @@ export default function Kayit() {
     setEditing(true);
   }
 
+  // Oturum sonradan gelirse doğrulanmış maili forma yaz
+  useEffect(() => {
+    if (verifiedEmail) setForm((f) => ({ ...f, email: verifiedEmail }));
+  }, [verifiedEmail]);
+
   async function submit() {
     setErr('');
-    const email = form.email.trim().toLowerCase();
+    const email = verifiedEmail;
     const year = form.birth_year.trim() ? Number(form.birth_year) : null;
     if (!form.full_name.trim()) return setErr('Ad soyad yazın');
     if (!/^\S+@\S+\.\S+$/.test(email)) return setErr('Mail adresi geçersiz');
@@ -75,11 +81,6 @@ export default function Kayit() {
     if (!form.department.trim()) return setErr('Bölümünüzü seçin ya da yazın');
     setBusy(true);
     try {
-      const { data: s } = await supabase.auth.getSession();
-      if (!s.session) {
-        const { error } = await supabase.auth.signInAnonymously();
-        if (error) throw error;
-      }
       const { error } = await supabase.rpc('submit_registration', {
         p_email: email,
         p_full_name: form.full_name.trim(),
@@ -99,6 +100,18 @@ export default function Kayit() {
   }
 
   if (loading && reg === null && session && !editing) return <Loading />;
+
+  if (!verifiedEmail) {
+    return (
+      <Screen>
+        <Card style={{ gap: 10 }}>
+          <Body bold>Önce mail adresinizi doğrulayın</Body>
+          <Muted>Giriş ekranında mailinizi yazıp size gelen kodu girin, sonra kayıt formu açılır.</Muted>
+        </Card>
+        <Button title="Giriş ekranına git" onPress={() => router.replace('/giris')} />
+      </Screen>
+    );
+  }
 
   // Bekliyor / reddedildi durumu
   if (reg && !editing && reg.status !== 'onaylandi') {
@@ -142,16 +155,7 @@ export default function Kayit() {
           gerekmez.
         </Muted>
         <Field label="Ad Soyad" value={form.full_name} onChangeText={(v) => set('full_name', v)} autoComplete="name" />
-        <Field
-          label="Mail adresi"
-          value={form.email}
-          onChangeText={(v) => set('email', v)}
-          autoCapitalize="none"
-          autoComplete="email"
-          autoCorrect={false}
-          keyboardType="email-address"
-          placeholder="ornek@firma.com"
-        />
+        <Field label="Mail adresi (doğrulandı)" value={verifiedEmail} editable={false} style={{ color: colors.muted }} />
         <Field
           label="Telefon"
           value={form.phone}

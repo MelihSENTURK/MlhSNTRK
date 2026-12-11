@@ -321,6 +321,50 @@ function rpcRun(name: string, a: Row): any {
       demoSignIn(p.id);
       return p;
     }
+    case 'submit_registration': {
+      const uid = session()?.user.id;
+      if (!uid) throw new Error('Oturum yok');
+      const email = String(a.p_email).trim().toLowerCase();
+      if (db.personnel.some((x) => x.email?.toLowerCase() === email && x.is_active))
+        throw new Error('Bu mail adresi zaten kayıtlı, giriş ekranından girin');
+      db.registration_requests = db.registration_requests.filter(
+        (r) => !(r.status === 'bekliyor' && (r.auth_user_id === uid || r.email === email)),
+      );
+      const r = {
+        id: nextId('registration_requests'), auth_user_id: uid, email, full_name: a.p_full_name, phone: a.p_phone,
+        birth_year: a.p_birth_year, department: a.p_department, note: a.p_note, status: 'bekliyor',
+        reject_reason: null, personnel_id: null, decided_by: null, decided_at: null, created_at: nowIso(),
+      };
+      db.registration_requests.push(r);
+      return r;
+    }
+    case 'my_registration': {
+      const uid = session()?.user.id;
+      return db.registration_requests
+        .filter((r) => r.auth_user_id === uid)
+        .sort((x, y) => y.created_at.localeCompare(x.created_at))
+        .slice(0, 1);
+    }
+    case 'approve_registration': {
+      if (who?.role !== 1) throw new Error('Yetkiniz yok');
+      const r = db.registration_requests.find((x) => x.id === a.p_id && x.status === 'bekliyor');
+      if (!r) throw new Error('Başvuru bekleyen durumda değil');
+      const id = nextId('personnel');
+      db.personnel.push({
+        id, email: r.email, full_name: r.full_name, phone: r.phone, birth_year: r.birth_year,
+        department: a.p_department, title: null, role: a.p_role, supervisor_id: a.p_role === 3 ? a.p_supervisor_id : null,
+        shift: null, team_id: a.p_team_id, is_active: true, annual_leave_days: 14,
+      });
+      Object.assign(r, { status: 'onaylandi', personnel_id: id, decided_by: who.id, decided_at: nowIso() });
+      return id;
+    }
+    case 'reject_registration': {
+      if (who?.role !== 1) throw new Error('Yetkiniz yok');
+      const r = db.registration_requests.find((x) => x.id === a.p_id && x.status === 'bekliyor');
+      if (!r) throw new Error('Başvuru bekleyen durumda değil');
+      Object.assign(r, { status: 'reddedildi', reject_reason: a.p_reason, decided_by: who.id, decided_at: nowIso() });
+      return null;
+    }
     case 'start_work': {
       if (!who) throw new Error('Personel kaydı bulunamadı');
       if (!db.project_steps.some((s) => s.id === a.p_step && s.status === 'aktif')) throw new Error('Bu adım aktif değil');
@@ -716,6 +760,7 @@ export const demoClient = {
     getSession: () => delay({ data: { session: session() }, error: null }),
     signInAnonymously: () => {
       pendingAnon = true;
+      setTimeout(() => emit('SIGNED_IN'), 0);
       return delay({ data: { session: session() }, error: null });
     },
     signInWithPassword: ({ email }: { email: string; password: string }) => {

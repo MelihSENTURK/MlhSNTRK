@@ -12,6 +12,8 @@ type Match = { full_name: string; department: string | null; needs_code: boolean
 /**
  * Mail eşleştirmeli giriş: mail listede varsa ad soyad ve departman görünür, "Giriş yap" aktif olur.
  * Yönetici hesabı için ek olarak şifre istenir (Supabase > Authentication > Users'ta tanımlanır).
+ * Bir kez girilince oturum telefonda saklanır; bu ekran bir daha gelmez (çıkış yapılmadıkça).
+ * Mail listede yoksa "Kayıt ol" ile kayıt formuna (27) gidilir.
  */
 export default function Giris() {
   const { refreshMe } = useAuth();
@@ -98,7 +100,15 @@ export default function Giris() {
           {checking && <ActivityIndicator color={colors.primary} />}
 
           {!checking && looksValid && !match && !error && (
-            <Muted>Bu mail adresi personel listesinde yok. Yöneticinizden eklemesini isteyin.</Muted>
+            <>
+              <Muted>Bu mail adresi personel listesinde yok. İlk girişse kayıt formunu doldurun, yönetici onaylayınca uygulama açılır.</Muted>
+              <Button
+                title="Kayıt ol"
+                kind="secondary"
+                big
+                onPress={() => router.push({ pathname: '/kayit', params: { email: cleanEmail } })}
+              />
+            </>
           )}
 
           {match && (

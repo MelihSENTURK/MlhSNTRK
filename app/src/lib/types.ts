@@ -22,6 +22,23 @@ export type Personnel = {
   is_active: boolean;
   annual_leave_days?: number;
   team_id?: number | null;
+  phone?: string | null;
+  birth_year?: number | null;
+};
+
+/** İlk girişte doldurulan kayıt formu; yönetici onaylayınca personel kaydı oluşur (ekran 27 / 28). */
+export type Registration = {
+  id: number;
+  email: string;
+  full_name: string;
+  phone: string | null;
+  birth_year: number | null;
+  department: string | null;
+  note: string | null;
+  status: 'bekliyor' | 'onaylandi' | 'reddedildi';
+  reject_reason: string | null;
+  personnel_id: number | null;
+  created_at: string;
 };
 
 export type Project = {

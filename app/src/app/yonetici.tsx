@@ -6,6 +6,7 @@ import { loadOverview, PendingButtons, ProjectsOverview } from '@/components/pro
 import { Button, ErrorText, Loading, Screen } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { loadStock } from '@/lib/stock';
+import { supabase } from '@/lib/supabase';
 import { useLoad } from '@/lib/use-load';
 
 /**
@@ -17,13 +18,26 @@ export default function YoneticiHome() {
   const admin = me?.role === 1;
   const { data, loading, error, reload } = useLoad(async () => {
     if (!me) return null;
-    const [o, stock] = await Promise.all([loadOverview(me.role, me.id), loadStock().catch(() => [])]);
-    return { ...o, criticalStock: stock.filter((s) => s.critical).length };
+    const [o, stock, regs] = await Promise.all([
+      loadOverview(me.role, me.id),
+      loadStock().catch(() => []),
+      me.role === 1
+        ? supabase.from('registration_requests').select('id').eq('status', 'bekliyor').then((r) => r.data ?? [])
+        : Promise.resolve([]),
+    ]);
+    return { ...o, criticalStock: stock.filter((s) => s.critical).length, pendingRegistrations: regs.length };
   }, [me?.id, me?.role]);
   if (loading && !data) return <Loading />;
   return (
     <Screen refreshing={loading} onRefresh={reload}>
       <ErrorText>{error}</ErrorText>
+      {!!data?.pendingRegistrations && (
+        <Button
+          title={`Yeni kayıt onayı bekleyen (${data.pendingRegistrations})`}
+          big
+          onPress={() => router.push('/kayitlar')}
+        />
+      )}
       <PendingButtons data={data} role={me?.role} />
       {admin && (
         <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -35,6 +49,9 @@ export default function YoneticiHome() {
           />
           <Button title="Personel" kind="secondary" style={{ flex: 1 }} onPress={() => router.push('/personeller')} />
         </View>
+      )}
+      {admin && !data?.pendingRegistrations && (
+        <Button title="Kayıt başvuruları" kind="ghost" onPress={() => router.push('/kayitlar')} />
       )}
       <StockButton critical={data?.criticalStock} />
       <Button
